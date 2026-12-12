@@ -64,11 +64,12 @@
               停止
             </el-button>
 
-            <div v-if="streaming || streamText" class="stream-panel">
+            <div v-if="streaming || streamText" ref="streamPanel" class="stream-panel">
               <div class="stream-title">
                 AI 实时讲解 <span v-if="streaming">（输出中…）</span>
               </div>
-              <pre class="stream-text">{{ streamText }}</pre>
+              <!-- markdown-it html:false 已转义原生 HTML，可安全 v-html -->
+              <div class="stream-text" v-html="streamHtml"></div>
             </div>
 
             <!-- 自定义加载区域 -->
@@ -307,12 +308,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
+import { ref, computed, onMounted, watch, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { generateLevel as generateLevelAPI, getFeaturedLevels } from '../api/level'
 import { submitAnswer as submitAnswerAPI } from '../api/userLevel'
 import { ElMessage } from 'element-plus'
+import MarkdownIt from 'markdown-it'
 import {
   MagicStick,
   Check,
@@ -374,6 +376,9 @@ let submitLoadingInterval = null
 const streamText = ref('')
 const streaming = ref(false)
 let streamEventSource = null
+const streamPanel = ref(null)
+const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+const streamHtml = computed(() => md.render(streamText.value || ''))
 
 const stopStream = () => {
   if (streamEventSource) {
@@ -398,6 +403,9 @@ const startStream = () => {
   streamEventSource = new EventSource(url)
   streamEventSource.onmessage = (event) => {
     streamText.value += event.data
+    nextTick(() => {
+      if (streamPanel.value) streamPanel.value.scrollTop = streamPanel.value.scrollHeight
+    })
   }
   streamEventSource.onerror = () => {
     // 服务器正常结束也会触发 onerror；若全程未收到内容，视为失败并提示
@@ -762,12 +770,29 @@ onUnmounted(() => {
   margin-bottom: 10px;
 }
 .stream-text {
-  white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-secondary);
   font-family: inherit;
-  margin: 0;
   line-height: 1.7;
+}
+.stream-text :deep(p) {
+  margin: 0 0 8px;
+}
+.stream-text :deep(ul),
+.stream-text :deep(ol) {
+  padding-left: 20px;
+  margin: 0 0 8px;
+}
+.stream-text :deep(h1),
+.stream-text :deep(h2),
+.stream-text :deep(h3) {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.stream-text :deep(code) {
+  background: var(--bg-secondary);
+  padding: 1px 4px;
+  border-radius: 4px;
 }
 .challenge-container {
   min-height: 100vh;
@@ -1197,7 +1222,7 @@ onUnmounted(() => {
   
   .custom-loading-area {
     width: 250px;
-    height: 80px;
+    height: 160px;
   }
   
   .custom-loading-icon {
