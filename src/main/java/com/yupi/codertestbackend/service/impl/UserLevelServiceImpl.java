@@ -190,7 +190,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
             if (!levelIds.isEmpty()) {
+                // levelName 可能为空，toMap 不接受 null value，需先过滤，避免 NPE
                 Map<Long, String> nameMap = levelService.listByIds(levelIds).stream()
+                        .filter(level -> level.getLevelName() != null)
                         .collect(Collectors.toMap(Level::getId, Level::getLevelName, (a, b) -> a));
                 records.forEach(r -> r.setLevelName(nameMap.get(r.getLevelId())));
             }

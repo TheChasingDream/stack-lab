@@ -77,7 +77,6 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import {User, Lock, KnifeFork} from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
 import GlobalNavbar from '../components/GlobalNavbar.vue'
 
 const router = useRouter()

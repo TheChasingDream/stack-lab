@@ -352,22 +352,21 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   position: relative;
+  /* --score-percent 由模板按真实分数内联注入，这里仅给兜底值 */
+  --score-percent: 0%;
   background: conic-gradient(from 0deg, var(--score-color) 0%, var(--score-color) var(--score-percent), #e4e7ed var(--score-percent), #e4e7ed 100%);
 }
 
 .score-circle.excellent {
   --score-color: var(--accent-gold);
-  --score-percent: 80%;
 }
 
 .score-circle.good {
   --score-color: var(--accent-copper);
-  --score-percent: 60%;
 }
 
 .score-circle.poor {
   --score-color: var(--secondary-brown);
-  --score-percent: 40%;
 }
 
 .score-circle::before {

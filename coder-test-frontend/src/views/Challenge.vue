@@ -360,12 +360,6 @@ const directionOptions = [
   { value: '游戏开发', label: '游戏开发', desc: '游戏制作' }
 ]
 
-// 进度条相关
-const generateProgress = ref(0)
-const submitProgress = ref(0)
-let generateProgressInterval = null
-let submitProgressInterval = null
-
 // 加载图标随机移动相关
 const loadingPosition = ref({ x: 0, y: 0 })
 const submitLoadingPosition = ref({ x: 0, y: 0 })
@@ -456,41 +450,6 @@ const stopRandomMovement = (intervalRef) => {
   }
 }
 
-// 进度条模拟逻辑
-const simulateProgress = (progressRef, type = 'generate') => {
-  progressRef.value = 0
-  let currentProgress = 0
-  
-  return setInterval(() => {
-    if (currentProgress < 30) {
-      // 前30%：快速增长（模拟初始化）
-      currentProgress += Math.random() * 8 + 3
-    } else if (currentProgress < 60) {
-      // 30%-60%：中等速度（模拟处理中）
-      currentProgress += Math.random() * 4 + 2
-    } else if (currentProgress < 85) {
-      // 60%-85%：较慢速度（模拟深度处理）
-      currentProgress += Math.random() * 2 + 1
-    } else if (currentProgress < 99) {
-      // 85%-99%：很慢速度（模拟最终处理）
-      currentProgress += Math.random() * 0.5 + 0.2
-    }
-    
-    // 确保不超过99%，最后1%由实际完成时设置
-    progressRef.value = Math.min(Math.floor(currentProgress), 99)
-  }, type === 'generate' ? 300 : 200) // 生成关卡稍慢，提交答案稍快
-}
-
-const stopProgress = (intervalRef) => {
-  if (intervalRef) {
-    clearInterval(intervalRef)
-  }
-}
-
-const completeProgress = (progressRef) => {
-  progressRef.value = 100
-}
-
 // 计算可用选项（排除已选择的）
 const availableOptions = computed(() => {
   if (!currentLevel.value?.options) return []
@@ -529,9 +488,7 @@ const generateLevel = async () => {
   const userSalary = user.value.salary || 5000
 
   generating.value = true
-  // 启动进度条模拟
-  generateProgressInterval = simulateProgress(generateProgress, 'generate')
-  
+
   try {
     const requestData = { 
       salary: userSalary,
@@ -540,26 +497,13 @@ const generateLevel = async () => {
     const levelData = await generateLevelAPI(requestData)
     currentLevel.value = levelData
     selectedOptions.value = []
-    
-    // 完成进度条
-    completeProgress(generateProgress)
-    
-    // 短暂延迟后显示成功消息，让用户看到100%
-    setTimeout(() => {
-      ElMessage.success('关卡生成成功！')
-    }, 200)
+
+    ElMessage.success('关卡生成成功！')
   } catch (error) {
+    // 错误提示已由 request.js 拦截器统一弹出
     console.error('生成关卡失败:', error)
   } finally {
-    // 清理进度条定时器
-    stopProgress(generateProgressInterval)
-    generateProgressInterval = null
-    
-    // 延迟重置状态，让用户看到完成效果
-    setTimeout(() => {
-      generating.value = false
-      generateProgress.value = 0
-    }, 500)
+    generating.value = false
   }
 }
 
@@ -627,9 +571,7 @@ const submitAnswer = async () => {
   }
 
   submitting.value = true
-  // 启动进度条模拟
-  submitProgressInterval = simulateProgress(submitProgress, 'submit')
-  
+
   try {
     const submitData = {
       levelId: currentLevel.value.id,
@@ -641,26 +583,11 @@ const submitAnswer = async () => {
     // 薪资以后端为准：后端已原子更新，刷新当前用户同步到界面
     await userStore.getCurrentUser()
     
-    // 完成进度条
-    completeProgress(submitProgress)
-    
-    // 短暂延迟后跳转，让用户看到100%
-    setTimeout(() => {
-      router.push(`/result/${result.id}`)
-    }, 300)
-    
+    router.push(`/result/${result.id}`)
   } catch (error) {
+    // 错误提示已由 request.js 拦截器统一弹出
     console.error('提交答案失败:', error)
-    
-    // 清理进度条定时器
-    stopProgress(submitProgressInterval)
-    submitProgressInterval = null
-    
-    // 重置状态
-    setTimeout(() => {
-      submitting.value = false
-      submitProgress.value = 0
-    }, 300)
+    submitting.value = false
   }
 }
 
@@ -704,33 +631,23 @@ const formatTime = (time) => {
   return new Date(time).toLocaleDateString('zh-CN')
 }
 
-// 监听生成状态变化
+// 监听生成状态变化：控制加载图标随机移动
 watch(generating, (newVal) => {
   if (newVal) {
     loadingInterval = startRandomMovement(loadingPosition, loadingInterval)
   } else {
     stopRandomMovement(loadingInterval)
     loadingInterval = null
-    // 确保进度条定时器也被清理
-    if (generateProgressInterval) {
-      stopProgress(generateProgressInterval)
-      generateProgressInterval = null
-    }
   }
 })
 
-// 监听提交状态变化
+// 监听提交状态变化：控制加载图标随机移动
 watch(submitting, (newVal) => {
   if (newVal) {
     submitLoadingInterval = startRandomMovement(submitLoadingPosition, submitLoadingInterval)
   } else {
     stopRandomMovement(submitLoadingInterval)
     submitLoadingInterval = null
-    // 确保进度条定时器也被清理
-    if (submitProgressInterval) {
-      stopProgress(submitProgressInterval)
-      submitProgressInterval = null
-    }
   }
 })
 
@@ -748,8 +665,6 @@ onUnmounted(() => {
   // 组件销毁时清理所有定时器
   stopRandomMovement(loadingInterval)
   stopRandomMovement(submitLoadingInterval)
-  stopProgress(generateProgressInterval)
-  stopProgress(submitProgressInterval)
 })
 </script>
 
@@ -1190,14 +1105,6 @@ onUnmounted(() => {
   flex: 1;
 }
 
-.progress-text {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  min-width: 30px;
-  text-align: right;
-}
-
 .submit-loading {
   margin-top: 15px;
 }
@@ -1234,11 +1141,6 @@ onUnmounted(() => {
     left: 15px;
     right: 15px;
     gap: 8px;
-  }
-  
-  .progress-text {
-    font-size: 11px;
-    min-width: 28px;
   }
   
   .featured-grid {

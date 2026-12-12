@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-访问地址：`http://localhost:3000`
+访问地址：`http://localhost:3001`（端口在 `vite.config.js` 的 `server.port` 中配置）
 
 ## 生产环境部署
 

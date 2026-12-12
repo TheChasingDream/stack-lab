@@ -161,7 +161,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { getUserLevelHistory, getUserLevelStats } from '../api/userLevel'
-import { ElMessage } from 'element-plus'
 import {
   Trophy,
   KnifeFork,

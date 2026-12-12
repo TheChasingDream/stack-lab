@@ -133,7 +133,6 @@ import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { getSalaryRanking } from '../api/ranking'
-import { ElMessage } from 'element-plus'
 import { 
   KnifeFork, 
   Coin, 
@@ -188,11 +187,6 @@ const loadRanking = async () => {
   } finally {
     rankingLoading.value = false
   }
-}
-
-const handleLogout = async () => {
-  await userStore.logoutUser()
-  router.push('/')
 }
 
 const startChallenge = () => {
