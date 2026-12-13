@@ -56,4 +56,11 @@ langchain4j:
     api-key: ${API-KEY}
     model-name: qwen-plus
     temperature: 0.7
+    # 注意：QwenChatModel / QwenStreamingChatModel 的 builder 都没有 timeout 方法，
+    # 这里的 timeout 对本项目手工构建的 Bean 不生效
     timeout: 60s
+    # 报告生成的最大输出 token 数。qwen-plus 默认 2048，长报告（解析 + 两张 mermaid
+    # + 学习建议 + 面试题与考察要点）会被截断，截断后 JSON 解析必然失败
+    max-tokens: 8192
+    # 是否在控制台打印 AI 原始输出（排查生成失败用，确认稳定后可改为 false）
+    log-responses: true

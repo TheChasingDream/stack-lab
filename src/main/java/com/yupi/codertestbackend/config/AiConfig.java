@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.List;
+
 /**
  * AI 配置类
  */
@@ -28,9 +30,19 @@ public class AiConfig {
 
     @Value("${langchain4j.dashscope.temperature:0.7}")
     private Float temperature;
-    
+
+    /**
+     * 报告生成的最大输出 token 数。qwen-plus 默认 2048，长报告会被截断，
+     * 截断后的 JSON 解析必然失败（表现为"系统维护中"的降级结果）
+     */
+    @Value("${langchain4j.dashscope.max-tokens:8192}")
+    private Integer maxTokens;
+
     @Resource
     private LearningResourceTool learningResourceTool;
+
+    @Resource
+    private AiResponseLoggingListener aiResponseLoggingListener;
 
     /**
      * 配置 ChatModel Bean
@@ -41,6 +53,9 @@ public class AiConfig {
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .temperature(temperature)
+                .maxTokens(maxTokens)
+                // 打印 AI 原始输出，解析失败时靠它定位（截断 / 格式非法 / 内容问题）
+                .listeners(List.of(aiResponseLoggingListener))
                 .build();
     }
 

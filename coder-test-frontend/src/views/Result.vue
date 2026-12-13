@@ -577,7 +577,15 @@ onMounted(() => {
 .markdown-content :deep(h1) { font-size: 24px; }
 .markdown-content :deep(h2) { font-size: 20px; }
 .markdown-content :deep(h3) { font-size: 18px; }
-.markdown-content :deep(h4) { font-size: 16px; }
+
+/* 面试题按技术栈用 #### 分组，原先 16px 与正文 15px 几乎同号、读不出层级：
+   加大上边距并加一条分隔线，让分组标题真正起到分隔作用 */
+.markdown-content :deep(h4) {
+  font-size: 17px;
+  margin-top: 28px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-light);
+}
 
 /* 段落样式 */
 .markdown-content :deep(p) {

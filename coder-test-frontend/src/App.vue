@@ -46,8 +46,12 @@ import GlobalFooter from './components/GlobalFooter.vue'
 
   /* 字体分工：衬线只给标题与短标语（承担古风气质），其余 UI 与长文一律无衬线。
      原因：Windows 上衬线兜底会落到 SimSun，小字号发虚、拉丁字形等宽，
-     放进正文/表格/输入框/选项等密集区域代价最大；大字号标题则没有这个问题。 */
-  --font-serif: 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', '宋体', serif;
+     放进正文/表格/输入框/选项等密集区域代价最大；大字号标题则没有这个问题。
+     注意包名：Windows 常见安装的是 "Noto Serif SC"（NotoSerifSC-VF.ttf），
+     而 "Noto Serif CJK SC" 是另一个包，写错会匹配不上而落到 SimSun；
+     Times New Roman 放在 SimSun 之前，用于在没有 Noto Serif SC 的机器上兜底拉丁字形。 */
+  --font-serif: 'Source Han Serif SC', 'Source Han Serif CN', 'Noto Serif SC',
+    'Noto Serif CJK SC', 'Songti SC', 'Times New Roman', 'SimSun', '宋体', serif;
   --font-ui: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
