@@ -43,6 +43,10 @@ import GlobalFooter from './components/GlobalFooter.vue'
   --salary-up: #C0392B;              /* 涨（卡片底 5.30:1） */
   --salary-down: #16793F;            /* 跌（卡片底 5.33:1） */
   --salary-flat: #6B5B47;            /* 持平（6.38:1） */
+
+  /* 字体：标题与正文用衬线撑古风；UI 文本（选项、标签、表格、按钮）用系统无衬线。
+     Windows 上全局兜底会落到 SimSun，其拉丁字形等宽，密集 UI 区观感差 */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
 * {
@@ -116,6 +120,36 @@ body {
 /* 不再给所有 el-card 加 hover 上浮：大容器卡片（后台表格、答题卡、结果卡）
    在鼠标划过时整体位移会干扰点击。需要 hover 反馈的卡片请在各自组件里写，
    例如 Home 的 .feature-card。 */
+
+/* 全局标签样式：Element Plus 默认的蓝/绿/橙/红与沙黄棕褐体系冲突，像样式没做完。
+   语义按"描边 → 金描边+深金字 → 实心深棕"分级，不只靠色相区分（色弱友好） */
+.el-tag {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-medium) !important;
+  color: var(--text-secondary) !important;
+  font-family: var(--font-ui) !important;
+}
+
+.el-tag--primary {
+  border-color: var(--primary-brown) !important;
+  color: var(--secondary-brown) !important;
+}
+
+.el-tag--success {
+  border-color: var(--accent-copper) !important;
+  color: var(--text-secondary) !important;
+}
+
+.el-tag--warning {
+  border-color: var(--accent-gold) !important;
+  color: var(--accent-gold-text) !important;
+}
+
+.el-tag--danger {
+  background-color: var(--secondary-brown) !important;
+  border-color: var(--secondary-brown) !important;
+  color: var(--bg-card) !important;
+}
 
 /* 全局标题样式 */
 h1, h2, h3, h4, h5, h6 {

@@ -1174,13 +1174,19 @@ onUnmounted(() => {
   background: var(--bg-card);
   border: 2px solid var(--border-light);
   border-radius: 12px;
-  padding: 18px 15px;
+  padding: 18px 12px;
   text-align: center;
   cursor: pointer;
   transition: all 0.3s ease;
   user-select: none;
   color: var(--text-primary);
   font-weight: 500;
+  /* 选项区文字最密集，用系统无衬线：全局衬线在 Windows 上落到 SimSun，
+     拉丁字形等宽，与中文混排观感差 */
+  font-family: var(--font-ui);
+  /* 多行均衡，避免末行只剩一两个字；长英文 token 允许断行防溢出 */
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .option-check {
@@ -1244,6 +1250,7 @@ onUnmounted(() => {
   margin: 6px;
   font-size: 14px;
   font-weight: 500;
+  font-family: var(--font-ui);
   box-shadow: 0 4px 12px var(--shadow-medium);
   cursor: pointer;
   user-select: none;
