@@ -7,13 +7,13 @@
       <div class="page-header">
         <div class="header-content">
           <div class="header-text">
-            <h1>征战记录</h1>
-            <p>回顾沙场征战历程，见证技艺精进之路</p>
+            <h1>推演记录</h1>
+            <p>回顾每一次方案推演，见证选型判断力的成长</p>
           </div>
           <div class="header-actions">
             <el-button type="primary" size="large" @click="$router.push('/challenge')">
               <el-icon><KnifeFork /></el-icon>
-              继续征战
+              开始新推演
             </el-button>
           </div>
         </div>
@@ -97,7 +97,7 @@
 
           <div v-loading="loading" class="history-list">
             <div v-if="historyList.length === 0" class="empty-state">
-              <el-empty description="尚未有征战记录">
+              <el-empty description="还没有推演记录">
                 <el-button type="primary" @click="$router.push('/challenge')">
                   <el-icon><KnifeFork /></el-icon>
                   踏上征程

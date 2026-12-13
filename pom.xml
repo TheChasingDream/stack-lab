@@ -11,8 +11,8 @@
     <groupId>com.thechasingdream</groupId>
     <artifactId>coder-test-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>coder-test-backend</name>
-    <description>coder-test-backend</description>
+    <name>stack-lab-backend</name>
+    <description>技术选型实验室后端：AI 提出业务需求，评估用户的技术选型与方案设计能力</description>
     <url/>
     <licenses>
         <license/>

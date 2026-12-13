@@ -212,7 +212,7 @@
         <div class="bottom-actions">
           <el-button size="large" @click="$router.push('/')" class="home-btn">
             <el-icon><House /></el-icon>
-            返回营地
+            返回首页
           </el-button>
         </div>
       </div>

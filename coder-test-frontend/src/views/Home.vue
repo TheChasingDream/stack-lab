@@ -6,15 +6,15 @@
     <!-- 主横幅区域 -->
     <div class="hero-section">
       <div class="hero-banner">
-        <img :src="bannerImage" alt="技术练兵场" class="banner-image" fetchpriority="high" />
+        <img :src="bannerImage" alt="技术选型实验室" class="banner-image" fetchpriority="high" />
         <div class="hero-overlay">
           <div class="hero-content">
-            <h1 class="hero-title">程序员技术练兵场</h1>
-            <div class="hero-subtitle">沙场点兵 · 技艺精进</div>
+            <h1 class="hero-title">技术选型实验室</h1>
+            <div class="hero-subtitle">技术选型 · 方案推演</div>
             <p class="hero-desc">
-              如古之名将练兵于沙场，今之程序员磨技于此地<br>
-              通过AI生成的技术关卡，提升需求分析、方案设计之能<br>
-              评估技术水平，助君在编程之路上策马扬鞭
+              AI 扮演产品经理提出真实业务需求，你从数十个技术选项中判断哪些可行<br>
+              无风险地反复试验，锤炼需求分析与方案设计能力<br>
+              每次推演都会给出评分与薪资评估，见证技术水位的真实变化
             </p>
             
             <div class="hero-actions" :class="{ 'logged-in': isLoggedIn }">
@@ -38,8 +38,8 @@
       <!-- 特色功能 -->
       <div class="features-section">
         <div class="section-header">
-          <h2 class="section-title">练兵场特色</h2>
-          <div class="section-subtitle">如古之兵法，今之技艺</div>
+          <h2 class="section-title">实验室特色</h2>
+          <div class="section-subtitle">从需求到方案，一步步推演</div>
         </div>
         
         <div class="features-grid">
@@ -48,7 +48,7 @@
               <el-icon size="48"><MagicStick /></el-icon>
             </div>
             <h3>智能生成</h3>
-            <p>如孙武练兵，AI生成真实企业场景<br>丰富技术选项，考验决策智慧</p>
+            <p>AI 扮演产品经理提出真实业务需求<br>数十个技术选项，考验你的判断力</p>
             <div class="feature-decoration"></div>
           </el-card>
           
@@ -66,7 +66,7 @@
               <el-icon size="48"><Guide /></el-icon>
             </div>
             <h3>策略指导</h3>
-            <p>提供投递建议和技术解析<br>助君在职场征途中运筹帷幄</p>
+            <p>提供投递建议和技术解析<br>让你在真实选型时更有把握</p>
             <div class="feature-decoration"></div>
           </el-card>
         </div>

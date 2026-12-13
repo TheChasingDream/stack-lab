@@ -10,8 +10,8 @@
           <div class="header-icon">
             <el-icon><UserFilled /></el-icon>
           </div>
-          <h2>新兵入伍</h2>
-          <p>加入程序员技术练兵场，在技术沙场中磨砺成长</p>
+          <h2>新成员注册</h2>
+          <p>加入技术选型实验室，在反复推演中打磨选型判断力</p>
         </div>
 
       <el-form
@@ -71,20 +71,20 @@
             @click="handleRegister"
           >
             <el-icon><Flag /></el-icon>
-            立即入伍
+            注册并进入
           </el-button>
         </el-form-item>
       </el-form>
 
       <div class="register-footer">
         <p>
-          已是将士？
+          已有账号？
           <el-link class="login-link" @click="$router.push('/login')">
-            立即登营
+            立即登录
           </el-link>
         </p>
         <el-link class="home-link" @click="$router.push('/')">
-          返回营地
+          返回首页
         </el-link>
       </div>
       </div>
