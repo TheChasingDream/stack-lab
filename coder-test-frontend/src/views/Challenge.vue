@@ -230,7 +230,11 @@
         <!-- 答题区域 -->
         <div class="answer-section">
           <div class="options-area">
-            <h3>可选项（拖拽到右侧答题区）</h3>
+            <h3>
+              可选项（拖拽到右侧答题区）
+              <span class="area-count">剩余 {{ availableOptions.length }} 项</span>
+            </h3>
+            <p class="area-hint">提示：正确选项约占全部选项的三成，选出所有你认为可行的方案即可。</p>
             <div class="options-grid">
               <div
                 v-for="option in availableOptions"
@@ -256,7 +260,12 @@
           </div>
 
           <div class="answer-area">
-            <h3>你的答案</h3>
+            <h3>
+              你的答案
+              <span class="area-count" :class="{ 'has-value': selectedOptions.length > 0 }">
+                已选 {{ selectedOptions.length }} 项
+              </span>
+            </h3>
             <div
               class="answer-box"
               @drop="handleDrop"
@@ -1128,6 +1137,30 @@ onUnmounted(() => {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 0.5px;
+}
+
+/* 选项数量提示：让用户知道自己选了多少、还剩多少，避免盲选 */
+.area-count {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.area-count.has-value {
+  color: var(--secondary-brown);
+}
+
+.options-area h3 {
+  margin-bottom: 8px;
+}
+
+.area-hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
 
 .options-grid {

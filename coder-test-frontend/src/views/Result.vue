@@ -178,6 +178,7 @@ import { getUserLevelDetail } from '../api/userLevel'
 import { ElMessage } from 'element-plus'
 import { Viewer } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'
+import { mermaidPlugin } from '../utils/mermaidPlugin'
 import {
   KnifeFork,
   Clock,
@@ -197,22 +198,9 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-// 配置 ByteMD 插件：gfm 常驻；mermaid 体积大，仅当答案含 ```mermaid 时才动态加载
-const plugins = ref([gfm()])
-let mermaidLoaded = false
-
-const ensureMermaidPlugin = async () => {
-  if (mermaidLoaded) return
-  const content = `${standardAnswerContent.value || ''}\n${recommendedQuestionsContent.value || ''}`
-  if (!content.includes('```mermaid')) return
-  mermaidLoaded = true
-  try {
-    const { default: mermaid } = await import('@bytemd/plugin-mermaid')
-    plugins.value = [gfm(), mermaid()]
-  } catch (error) {
-    console.error('加载 mermaid 插件失败:', error)
-  }
-}
+// 配置 ByteMD 插件：gfm 常驻；mermaid 插件本身很轻，真正的 mermaid 库
+// 只在页面里出现 mermaid 代码块时才由插件内部动态 import
+const plugins = [gfm(), mermaidPlugin()]
 
 const user = computed(() => userStore.user)
 const loading = ref(false)
@@ -272,7 +260,6 @@ const fetchResultDetail = async () => {
   try {
     const data = await getUserLevelDetail(id)
     resultData.value = data
-    ensureMermaidPlugin()
   } catch (error) {
     console.error('获取结果详情失败:', error)
     router.push('/history')
@@ -530,8 +517,8 @@ onMounted(() => {
   font-family: inherit;
 }
 
-/* Mermaid 图表样式 */
-.markdown-content :deep(.mermaid) {
+/* Mermaid 图表样式（插件生成的容器类名是 bytemd-mermaid） */
+.markdown-content :deep(.bytemd-mermaid) {
   display: flex;
   justify-content: center;
   margin: 20px 0;
@@ -542,9 +529,36 @@ onMounted(() => {
   box-shadow: 0 2px 8px var(--shadow-light);
 }
 
-.markdown-content :deep(.mermaid svg) {
+.markdown-content :deep(.bytemd-mermaid svg) {
   max-width: 100%;
   height: auto;
+}
+
+/* mermaid 语法非法时的兜底：不显示报错图，改为折叠展示原始代码 */
+.markdown-content :deep(.mermaid-fallback) {
+  margin: 20px 0;
+  padding: 12px 16px;
+  border: 1px dashed var(--border-medium);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.markdown-content :deep(.mermaid-fallback summary) {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.markdown-content :deep(.mermaid-fallback-reason) {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.markdown-content :deep(.mermaid-fallback pre) {
+  margin: 8px 0 0;
+  overflow-x: auto;
+  font-size: 12px;
 }
 
 /* 标题样式 */

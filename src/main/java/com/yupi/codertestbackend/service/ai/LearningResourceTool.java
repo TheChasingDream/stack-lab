@@ -25,6 +25,7 @@ public class LearningResourceTool {
         log.info("【Tool 被调用】getLearningResources(direction={})", direction);
         String resources = RESOURCE_MAP.getOrDefault(direction,
                 "通用建议：官方文档 + 一个完整实战项目 + LeetCode 刷题");
-        return "【RESOURCE_TOOL_HIT】" + direction + " 推荐资源：" + resources;
+        // 不要在返回值里加调试标记：它会原样进入用户看到的报告
+        return direction + " 推荐资源：" + resources;
     }
 }
