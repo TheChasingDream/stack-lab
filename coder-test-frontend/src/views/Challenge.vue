@@ -72,54 +72,43 @@
             >
               停止
             </el-button>
-            <el-button
-              v-if="!streaming && streamText"
-              size="large"
-              @click="startStream"
-              style="margin-left: 12px;"
-            >
-              重新讲解
-            </el-button>
 
-            <div v-if="streaming || streamText" ref="streamPanel" class="stream-panel">
+            <div v-if="streaming || streamText" class="stream-panel">
               <div class="stream-title">
-                AI 实时讲解
-                <span v-if="streaming" class="stream-state streaming">
-                  输出中… {{ streamCharCount }} 字 · {{ streamElapsed }}s
+                <span class="stream-title-text">
+                  AI 实时讲解
+                  <span v-if="streaming" class="stream-state streaming">
+                    输出中… {{ streamCharCount }} 字 · {{ streamElapsed }}s
+                  </span>
+                  <span v-else-if="streamStatus === 'done'" class="stream-state done">
+                    已完成 · {{ streamCharCount }} 字 · {{ streamElapsed }}s
+                  </span>
+                  <span v-else-if="streamStatus === 'error'" class="stream-state error">
+                    已中断，可能未输出完整
+                  </span>
+                  <span v-else-if="streamStatus === 'stopped'" class="stream-state">
+                    已手动停止 · {{ streamCharCount }} 字
+                  </span>
                 </span>
-                <span v-else-if="streamStatus === 'done'" class="stream-state done">
-                  已完成 · {{ streamCharCount }} 字 · {{ streamElapsed }}s
-                </span>
-                <span v-else-if="streamStatus === 'error'" class="stream-state error">
-                  已中断，可能未输出完整
-                </span>
-                <span v-else-if="streamStatus === 'stopped'" class="stream-state">
-                  已手动停止 · {{ streamCharCount }} 字
-                </span>
+                <el-button
+                  v-if="!streaming && streamText"
+                  size="small"
+                  @click="startStream"
+                >
+                  重新讲解
+                </el-button>
               </div>
-              <!-- markdown-it html:false 已转义原生 HTML，可安全 v-html -->
-              <div class="stream-text" v-html="streamHtml"></div>
+              <!-- 标题栏固定，只有正文滚动；ref 绑在正文容器上，自动滚底才准确 -->
+              <div ref="streamPanel" class="stream-body">
+                <!-- markdown-it html:false 已转义原生 HTML，可安全 v-html -->
+                <div class="stream-text" v-html="streamHtml"></div>
+              </div>
             </div>
 
-            <!-- 自定义加载区域 -->
-            <div v-if="generating" class="custom-loading-area">
-              <img 
-                :src="loadingIcon" 
-                alt="生成中..." 
-                class="custom-loading-icon"
-                :style="{ left: loadingPosition.x + 'px', top: loadingPosition.y + 'px' }"
-              />
-              <div class="loading-text">正在生成关卡中...</div>
-              <div class="progress-container">
-                <el-progress 
-                  :percentage="100"
-                  :indeterminate="true"
-                  :duration="2" 
-                  :stroke-width="6"
-                  :show-text="false"
-                  color="#DAA520"
-                />
-              </div>
+            <!-- 加载提示：spinner + 文案 + 已等待时长（AI 生成可能几十秒，需要知道还在跑） -->
+            <div v-if="generating" class="loading-row" role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="loading-text">正在生成关卡… 已等待 {{ generateElapsed }}s</span>
             </div>
           </div>
         </el-card>
@@ -249,10 +238,19 @@
                 class="option-item"
                 :class="{ 'selected': selectedOptions.includes(option.optionName) }"
                 draggable="true"
+                role="button"
+                tabindex="0"
+                :aria-pressed="selectedOptions.includes(option.optionName)"
                 @dragstart="handleDragStart($event, option)"
                 @click="toggleOption(option)"
+                @keydown.enter.prevent="toggleOption(option)"
+                @keydown.space.prevent="toggleOption(option)"
               >
-                {{ option.optionName }}
+                <!-- 已选不只靠颜色表达：加对勾角标，色弱用户也能分辨 -->
+                <el-icon v-if="selectedOptions.includes(option.optionName)" class="option-check">
+                  <Check />
+                </el-icon>
+                <span class="option-name">{{ option.optionName }}</span>
               </div>
             </div>
           </div>
@@ -270,19 +268,21 @@
                 将选项拖拽到这里，或者点击左侧选项添加到答案中
               </div>
               
+              <!-- 整条可点即移除：命中区远大于原先 24px 的圆形按钮 -->
               <div
                 v-for="(optionName, index) in selectedOptions"
                 :key="index"
                 class="selected-option"
+                role="button"
+                tabindex="0"
+                :title="`点击移除：${optionName}`"
+                :aria-label="`移除 ${optionName}`"
+                @click="removeOption(optionName)"
+                @keydown.enter.prevent="removeOption(optionName)"
+                @keydown.space.prevent="removeOption(optionName)"
               >
-                {{ optionName }}
-                <el-button
-                  type="danger"
-                  size="small"
-                  :icon="Close"
-                  circle
-                  @click="removeOption(optionName)"
-                />
+                <span class="selected-name">{{ optionName }}</span>
+                <el-icon class="remove-icon"><Close /></el-icon>
               </div>
             </div>
 
@@ -316,25 +316,10 @@
                 </el-button>
               </div>
               
-              <!-- 提交答案加载区域 -->
-              <div v-if="submitting" class="custom-loading-area submit-loading">
-                <img 
-                  :src="loadingIcon" 
-                  alt="提交中..." 
-                  class="custom-loading-icon"
-                  :style="{ left: submitLoadingPosition.x + 'px', top: submitLoadingPosition.y + 'px' }"
-                />
-                <div class="loading-text">正在提交答案...</div>
-                <div class="progress-container">
-                  <el-progress 
-                    :percentage="100"
-                    :indeterminate="true"
-                    :duration="2" 
-                    :stroke-width="6"
-                    :show-text="false"
-                    color="#DAA520"
-                  />
-                </div>
+              <!-- 提交答案加载提示 -->
+              <div v-if="submitting" class="loading-row submit-loading" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="loading-text">正在提交答案… 已等待 {{ submitElapsed }}s</span>
               </div>
             </div>
           </div>
@@ -361,7 +346,6 @@ import {
   VideoPlay
 } from '@element-plus/icons-vue'
 import GlobalNavbar from '../components/GlobalNavbar.vue'
-import loadingIcon from '../assets/loading.png?format=webp'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -403,11 +387,11 @@ const directionOptions = [
   { value: '游戏开发', label: '游戏开发', desc: '游戏制作' }
 ]
 
-// 加载图标随机移动相关
-const loadingPosition = ref({ x: 0, y: 0 })
-const submitLoadingPosition = ref({ x: 0, y: 0 })
-let loadingInterval = null
-let submitLoadingInterval = null
+// 加载耗时读数（秒）：AI 生成/评分可能几十秒，给用户"还在跑"的确定感
+const generateElapsed = ref(0)
+const submitElapsed = ref(0)
+let generateTimer = null
+let submitTimer = null
 
 // ===== AI 实时讲解（流式 SSE）=====
 // 后端在流末尾补 [[STREAM_END]]，异常时发 [[STREAM_ERROR]]；
@@ -564,44 +548,6 @@ const startStream = async () => {
 }
 
 onUnmounted(stopStream)
-
-// 随机移动函数
-const getRandomPosition = (containerWidth = 300, containerHeight = 180, iconSize = 40) => {
-  // 限制图标在容器上半部分活动，避免与文案和进度条重叠
-  const maxY = Math.min(containerHeight - 120, 35) // 保留底部给文案和进度条
-  return {
-    x: Math.random() * (containerWidth - iconSize - 10) + 5, // 左右留5px边距
-    y: Math.random() * maxY + 5 // 上方留5px边距
-  }
-}
-
-// 开始随机移动
-const startRandomMovement = (positionRef, intervalRef) => {
-  if (intervalRef) {
-    clearInterval(intervalRef)
-  }
-  
-  // 根据屏幕大小调整容器尺寸
-  const isMobile = window.innerWidth <= 768
-  const containerWidth = isMobile ? 250 : 300
-  const containerHeight = isMobile ? 160 : 180
-  const iconSize = isMobile ? 35 : 40
-  
-  // 初始位置
-  positionRef.value = getRandomPosition(containerWidth, containerHeight, iconSize)
-  
-  // 每800ms移动一次（稍微慢一点，更优雅）
-  return setInterval(() => {
-    positionRef.value = getRandomPosition(containerWidth, containerHeight, iconSize)
-  }, 800)
-}
-
-// 停止随机移动
-const stopRandomMovement = (intervalRef) => {
-  if (intervalRef) {
-    clearInterval(intervalRef)
-  }
-}
 
 // 计算可用选项（排除已选择的）
 const availableOptions = computed(() => {
@@ -811,23 +757,29 @@ const formatTime = (time) => {
   return new Date(time).toLocaleDateString('zh-CN')
 }
 
-// 监听生成状态变化：控制加载图标随机移动
+// 监听生成状态变化：维护"已等待 N 秒"读数
 watch(generating, (newVal) => {
   if (newVal) {
-    loadingInterval = startRandomMovement(loadingPosition, loadingInterval)
-  } else {
-    stopRandomMovement(loadingInterval)
-    loadingInterval = null
+    generateElapsed.value = 0
+    generateTimer = setInterval(() => {
+      generateElapsed.value += 1
+    }, 1000)
+  } else if (generateTimer) {
+    clearInterval(generateTimer)
+    generateTimer = null
   }
 })
 
-// 监听提交状态变化：控制加载图标随机移动
+// 监听提交状态变化：维护"已等待 N 秒"读数
 watch(submitting, (newVal) => {
   if (newVal) {
-    submitLoadingInterval = startRandomMovement(submitLoadingPosition, submitLoadingInterval)
-  } else {
-    stopRandomMovement(submitLoadingInterval)
-    submitLoadingInterval = null
+    submitElapsed.value = 0
+    submitTimer = setInterval(() => {
+      submitElapsed.value += 1
+    }, 1000)
+  } else if (submitTimer) {
+    clearInterval(submitTimer)
+    submitTimer = null
   }
 })
 
@@ -844,8 +796,8 @@ onMounted(() => {
 onUnmounted(() => {
   isUnmounted = true
   // 组件销毁时清理所有定时器，并中断未完成的长耗时请求
-  stopRandomMovement(loadingInterval)
-  stopRandomMovement(submitLoadingInterval)
+  if (generateTimer) clearInterval(generateTimer)
+  if (submitTimer) clearInterval(submitTimer)
   generateController?.abort()
   submitController?.abort()
 })
@@ -859,13 +811,23 @@ onUnmounted(() => {
   border: 1px solid var(--border-light);
   border-radius: 12px;
   padding: 16px;
-  max-height: 320px;
-  overflow-y: auto;
 }
 .stream-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 10px;
+}
+.stream-title-text {
+  min-width: 0;
+}
+/* 只有正文滚动，标题栏与"重新讲解"按钮始终可见 */
+.stream-body {
+  max-height: 260px;
+  overflow-y: auto;
 }
 .stream-state {
   margin-left: 8px;
@@ -1175,6 +1137,7 @@ onUnmounted(() => {
 }
 
 .option-item {
+  position: relative;
   background: var(--bg-card);
   border: 2px solid var(--border-light);
   border-radius: 12px;
@@ -1185,6 +1148,20 @@ onUnmounted(() => {
   user-select: none;
   color: var(--text-primary);
   font-weight: 500;
+}
+
+.option-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.option-item:focus-visible,
+.selected-option:focus-visible {
+  outline: 2px solid var(--secondary-brown);
+  outline-offset: 2px;
 }
 
 .option-item:hover {
@@ -1229,12 +1206,30 @@ onUnmounted(() => {
   gap: 8px;
   background: linear-gradient(135deg, var(--primary-brown) 0%, var(--secondary-brown) 100%);
   color: var(--bg-card);
-  padding: 10px 18px;
+  padding: 10px 14px 10px 18px;
   border-radius: 25px;
   margin: 6px;
   font-size: 14px;
   font-weight: 500;
   box-shadow: 0 4px 12px var(--shadow-medium);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.selected-option:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--shadow-heavy);
+}
+
+.selected-option .remove-icon {
+  font-size: 16px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.selected-option:hover .remove-icon {
+  opacity: 1;
 }
 
 .submit-area {
@@ -1251,56 +1246,47 @@ onUnmounted(() => {
   margin-bottom: 10px;
 }
 
-/* 自定义加载区域 */
-.custom-loading-area {
-  position: relative;
-  width: 300px;
-  height: 180px;
-  margin: 20px auto;
-  border: 2px dashed var(--border-medium);
-  border-radius: 12px;
+/* 加载提示条：spinner + 文案 + 已等待时长 */
+.loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: 20px auto 0;
+  padding: 12px 20px;
   background: var(--bg-secondary);
-  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
 }
 
-.custom-loading-icon {
-  position: absolute;
-  width: 40px;
-  height: 40px;
-  transition: all 0.3s ease-in-out;
-  z-index: 2;
-  /* 限制图标活动范围，避免与文案和进度条重叠 */
-  top: 5px;
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid var(--border-medium);
+  border-top-color: var(--accent-gold-text);
+  border-radius: 50%;
+  animation: spinner-rotate 0.8s linear infinite;
 }
 
-.loading-text {
-  position: absolute;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%);
+.loading-row .loading-text {
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
-  z-index: 3;
-  background: var(--bg-secondary);
-  padding: 2px 8px;
-  border-radius: 4px;
 }
 
-/* 进度条容器 */
-.progress-container {
-  position: absolute;
-  bottom: 8px;
-  left: 20px;
-  right: 20px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.progress-container .el-progress {
-  flex: 1;
+/* 尊重系统"减少动态效果"设置 */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
 }
 
 .submit-loading {
@@ -1323,22 +1309,6 @@ onUnmounted(() => {
   .submit-area .button-row {
     flex-direction: column;
     gap: 10px;
-  }
-  
-  .custom-loading-area {
-    width: 250px;
-    height: 160px;
-  }
-  
-  .custom-loading-icon {
-    width: 35px;
-    height: 35px;
-  }
-  
-  .progress-container {
-    left: 15px;
-    right: 15px;
-    gap: 8px;
   }
   
   .featured-grid {
