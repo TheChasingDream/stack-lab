@@ -5,61 +5,62 @@
       <div class="footer-section logo-section">
         <div class="footer-logo">
           <el-icon class="logo-icon" :size="48"><Trophy /></el-icon>
-          <h5 class="logo-text">程序员技术练兵场</h5>
+          <h5 class="logo-text">{{ SITE.name }}</h5>
         </div>
-        <div class="footer-links">
-          <a href="#" class="footer-protocol-button">《用户协议》</a>
-          <a href="#" class="footer-protocol-button">《隐私政策》</a>
+        <div v-if="SITE.userAgreement || SITE.privacyPolicy" class="footer-links">
+          <a
+            v-if="SITE.userAgreement"
+            :href="SITE.userAgreement"
+            target="_blank"
+            rel="noreferrer"
+            class="footer-protocol-button"
+          >《用户协议》</a>
+          <a
+            v-if="SITE.privacyPolicy"
+            :href="SITE.privacyPolicy"
+            target="_blank"
+            rel="noreferrer"
+            class="footer-protocol-button"
+          >《隐私政策》</a>
         </div>
       </div>
 
-      <!-- 友情链接 -->
-      <div class="footer-section">
+      <!-- 友情链接（未配置则整块不渲染） -->
+      <div v-if="SITE.links.length" class="footer-section">
         <h5 class="footer-title">友情链接</h5>
         <div class="footer-links">
-          <a href="https://www.codefather.cn/" target="_blank" class="footer-protocol-button">编程导航</a>
-          <a href="https://www.laoyujianli.com/" target="_blank" class="footer-protocol-button">老鱼简历</a>
-          <a href="https://www.codecopy.cn/" target="_blank" class="footer-protocol-button">代码小抄</a>
-          <a href="https://jianqiezhushou.com/" target="_blank" class="footer-protocol-button">剪切助手</a>
-          <a href="https://mianshiya.com/" target="_blank" class="footer-protocol-button">面试鸭</a>
+          <a
+            v-for="link in SITE.links"
+            :key="link.url"
+            :href="link.url"
+            target="_blank"
+            rel="noreferrer"
+            class="footer-protocol-button"
+          >{{ link.name }}</a>
         </div>
       </div>
 
-      <!-- 联系我们 -->
-      <div class="footer-section">
+      <!-- 联系我们（未配置邮箱则整块不渲染） -->
+      <div v-if="SITE.contactEmail" class="footer-section">
         <h5 class="footer-title">联系我们</h5>
         <div class="footer-links">
-          <a href="#" target="_blank" class="footer-protocol-button">商务合作</a>
-          <a href="#" target="_blank" class="footer-protocol-button">站长：程序员鱼皮</a>
-        </div>
-      </div>
-
-      <!-- 关注我们 -->
-      <div class="footer-section about-section">
-        <h5 class="footer-title">关注我们</h5>
-        <div class="qrcode-section">
-          <img
-            :src="qrcodeImage"
-            alt="微信公众号"
-            class="qrcode-image"
-            width="65"
-            height="65"
-            loading="lazy"
-          />
-          <span class="qrcode-text">扫码关注<br>站长鱼皮的公众号</span>
+          <a :href="`mailto:${SITE.contactEmail}`" class="footer-protocol-button">商务合作</a>
         </div>
       </div>
     </div>
 
     <!-- 版权信息 -->
     <footer class="copyright-footer">
-      <span class="copyright-text">{{ currentYear }} 程序员鱼皮</span>
-      <a class="footer-protocol-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
-        暂无备案号
-      </a>
-      <a class="footer-about-me" href="/about" target="_blank" rel="noreferrer">
-        关于我们
-      </a>
+      <span class="copyright-text">
+        © {{ currentYear }} {{ SITE.name }}<template v-if="SITE.owner"> · {{ SITE.owner }}</template>
+      </span>
+      <a
+        v-if="SITE.icp"
+        class="footer-protocol-link"
+        href="https://beian.miit.gov.cn/"
+        target="_blank"
+        rel="noreferrer"
+      >{{ SITE.icp }}</a>
     </footer>
   </div>
 </template>
@@ -67,7 +68,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Trophy } from '@element-plus/icons-vue'
-import qrcodeImage from '../assets/qrcode.jpg?format=webp'
+import { SITE } from '../constants/site'
 
 // 获取当前年份
 const currentYear = computed(() => {
@@ -185,34 +186,6 @@ const currentYear = computed(() => {
   width: 100%;
 }
 
-.about-section {
-  align-items: flex-start;
-}
-
-.qrcode-section {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.qrcode-image {
-  width: 65px;
-  height: 65px;
-  border-radius: 4px;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  object-fit: cover;
-}
-
-.qrcode-text {
-  font-size: 12px;
-  color: var(--bg-card);
-  line-height: 1.3;
-  margin-bottom: 6px;
-  margin-left: 4px;
-  display: block;
-}
-
 .copyright-footer {
   text-align: center;
   margin-bottom: 40px;
@@ -239,8 +212,7 @@ const currentYear = computed(() => {
   font-weight: 500;
 }
 
-.footer-protocol-link,
-.footer-about-me {
+.footer-protocol-link {
   color: var(--bg-card);
   text-decoration: none;
   margin: 0 12px;
@@ -249,8 +221,7 @@ const currentYear = computed(() => {
   padding: 2px 0;
 }
 
-.footer-protocol-link::before,
-.footer-about-me::before {
+.footer-protocol-link::before {
   content: '';
   position: absolute;
   bottom: 0;
@@ -261,13 +232,11 @@ const currentYear = computed(() => {
   transition: width 0.3s ease;
 }
 
-.footer-protocol-link:hover,
-.footer-about-me:hover {
+.footer-protocol-link:hover {
   color: #FFFFFF;
 }
 
-.footer-protocol-link:hover::before,
-.footer-about-me:hover::before {
+.footer-protocol-link:hover::before {
   width: 100%;
 }
 
@@ -278,24 +247,20 @@ const currentYear = computed(() => {
     gap: 30px;
     padding: 0 20px 30px;
   }
-  
+
   .footer-links {
     padding-left: 0 !important;
   }
-  
+
   .logo-section .footer-links {
     padding-left: 0 !important;
   }
-  
-  .qrcode-section {
-    justify-content: flex-start;
-  }
-  
+
   .copyright-footer {
     font-size: 12px;
     line-height: 1.5;
   }
-  
+
   .copyright-text {
     display: block;
     margin: 0 0 10px 0;
@@ -306,25 +271,21 @@ const currentYear = computed(() => {
   .footer-container {
     padding: 30px 0 0;
   }
-  
+
   .footer-row {
     padding: 0 15px 20px;
   }
-  
+
   .footer-logo {
     justify-content: center;
   }
-  
+
   .footer-section {
     text-align: center;
   }
-  
+
   .footer-links {
     align-items: center;
-  }
-  
-  .qrcode-section {
-    justify-content: center;
   }
 }
 </style>

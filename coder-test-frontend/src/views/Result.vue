@@ -149,8 +149,8 @@
                   show-icon
                 >
                   <template #default>
-                    以上面试题来自 <a href="https://www.mianshiya.com" target="_blank" class="mianshiya-link">面试鸭</a>，
-                    建议结合本次关卡的知识点进行针对性练习，提升面试通过率！
+                    以上面试题由 AI 依据本次关卡的技术知识点检索整理，
+                    建议结合关卡知识点进行针对性练习，提升面试通过率！
                   </template>
                 </el-alert>
               </div>
@@ -731,17 +731,6 @@ onMounted(() => {
   margin-top: 25px;
   padding-top: 20px;
   border-top: 1px solid var(--border-light);
-}
-
-.mianshiya-link {
-  color: var(--accent-copper);
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 0.3s ease;
-}
-
-.mianshiya-link:hover {
-  color: var(--accent-gold-text);
 }
 
 @media (max-width: 768px) {
