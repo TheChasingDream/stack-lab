@@ -44,8 +44,10 @@ import GlobalFooter from './components/GlobalFooter.vue'
   --salary-down: #16793F;            /* 跌（卡片底 5.33:1） */
   --salary-flat: #6B5B47;            /* 持平（6.38:1） */
 
-  /* 字体：标题与正文用衬线撑古风；UI 文本（选项、标签、表格、按钮）用系统无衬线。
-     Windows 上全局兜底会落到 SimSun，其拉丁字形等宽，密集 UI 区观感差 */
+  /* 字体分工：衬线只给标题与短标语（承担古风气质），其余 UI 与长文一律无衬线。
+     原因：Windows 上衬线兜底会落到 SimSun，小字号发虚、拉丁字形等宽，
+     放进正文/表格/输入框/选项等密集区域代价最大；大字号标题则没有这个问题。 */
+  --font-serif: 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', '宋体', serif;
   --font-ui: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
@@ -56,10 +58,19 @@ import GlobalFooter from './components/GlobalFooter.vue'
 }
 
 body {
-  font-family: 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', '宋体', 'Times New Roman', serif;
+  font-family: var(--font-ui);
   background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
   color: var(--text-primary);
   line-height: 1.6;
+}
+
+/* 代码一律等宽：body 改成无衬线后，未显式声明的 code 会跟着变，
+   这里兜底保证 AI 讲解、报告等处的行内代码仍是等宽字体 */
+code,
+kbd,
+samp,
+pre {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
 
 #app {
@@ -156,5 +167,14 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-primary);
   font-weight: 600;
   letter-spacing: 1px;
+}
+
+/* 标题与短标语用衬线；其余（正文、表格、输入框、选项、按钮、长文）继承 body 的无衬线。
+   非 h 标签但承担标题/标语职责的元素也列在这里，避免以后新增时漏掉。 */
+h1, h2, h3, h4, h5, h6,
+.hero-subtitle,
+.section-subtitle,
+.section-title {
+  font-family: var(--font-serif);
 }
 </style>
