@@ -53,10 +53,14 @@ public class AiConfig {
      */
     @Bean
     public StreamingChatModel streamingChatModel() {
-        return QwenStreamingChatModel.builder()// 注意是 QwenStreamingChatModel，不是 QwenChatModel
+        // 注意是 QwenStreamingChatModel，不是 QwenChatModel
+        // 该 builder 不支持 timeout，application.yml 里的 langchain4j.dashscope.timeout 对它不生效
+        return QwenStreamingChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .temperature(temperature)
+                // 提示词要求 300~500 字，限制上限避免模型长篇大论拖慢流式输出
+                .maxTokens(1000)
                 .build();
     }
 

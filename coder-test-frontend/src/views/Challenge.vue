@@ -45,6 +45,15 @@
             </el-button>
 
             <el-button
+              v-if="generating"
+              size="large"
+              @click="cancelGenerate"
+              style="margin-left: 12px;"
+            >
+              取消
+            </el-button>
+
+            <el-button
               type="success"
               size="large"
               :disabled="streaming"
@@ -58,15 +67,35 @@
               v-if="streaming"
               type="danger"
               size="large"
-              @click="stopStream"
+              @click="stopStream('stopped')"
               style="margin-left: 12px;"
             >
               停止
             </el-button>
+            <el-button
+              v-if="!streaming && streamText"
+              size="large"
+              @click="startStream"
+              style="margin-left: 12px;"
+            >
+              重新讲解
+            </el-button>
 
             <div v-if="streaming || streamText" ref="streamPanel" class="stream-panel">
               <div class="stream-title">
-                AI 实时讲解 <span v-if="streaming">（输出中…）</span>
+                AI 实时讲解
+                <span v-if="streaming" class="stream-state streaming">
+                  输出中… {{ streamCharCount }} 字 · {{ streamElapsed }}s
+                </span>
+                <span v-else-if="streamStatus === 'done'" class="stream-state done">
+                  已完成 · {{ streamCharCount }} 字 · {{ streamElapsed }}s
+                </span>
+                <span v-else-if="streamStatus === 'error'" class="stream-state error">
+                  已中断，可能未输出完整
+                </span>
+                <span v-else-if="streamStatus === 'stopped'" class="stream-state">
+                  已手动停止 · {{ streamCharCount }} 字
+                </span>
               </div>
               <!-- markdown-it html:false 已转义原生 HTML，可安全 v-html -->
               <div class="stream-text" v-html="streamHtml"></div>
@@ -277,6 +306,14 @@
                   <el-icon><Refresh /></el-icon>
                   重新选择
                 </el-button>
+
+                <el-button
+                  v-if="submitting"
+                  size="large"
+                  @click="cancelSubmit"
+                >
+                  取消等待
+                </el-button>
               </div>
               
               <!-- 提交答案加载区域 -->
@@ -308,12 +345,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, onUnmounted, nextTick } from 'vue'
+import { ref, shallowRef, computed, onMounted, watch, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { generateLevel as generateLevelAPI, getFeaturedLevels } from '../api/level'
 import { submitAnswer as submitAnswerAPI } from '../api/userLevel'
 import { ElMessage } from 'element-plus'
+import { isCanceledError } from '../utils/request'
 import {
   MagicStick,
   Check,
@@ -334,6 +372,12 @@ const submitting = ref(false)
 const currentLevel = ref(null)
 const selectedOptions = ref([])
 const draggedOption = ref(null)
+
+// 长耗时请求的取消控制器（生成关卡 / 提交答案）
+let generateController = null
+let submitController = null
+// 组件卸载后触发的 abort 不再弹提示
+let isUnmounted = false
 
 // 精选关卡相关数据
 const featuredLevels = ref([])
@@ -366,14 +410,35 @@ let loadingInterval = null
 let submitLoadingInterval = null
 
 // ===== AI 实时讲解（流式 SSE）=====
+// 后端在流末尾补 [[STREAM_END]]，异常时发 [[STREAM_ERROR]]；
+// 有了终止标记，前端才能区分"完整输出"和"连接被中途掐断"。
+const STREAM_END_MARK = '[[STREAM_END]]'
+const STREAM_ERROR_MARK = '[[STREAM_ERROR]]'
+// 空闲超时：超过该时长没有新分片，判定为中断（默认 20s）
+const STREAM_IDLE_TIMEOUT = 20000
+
 const streamText = ref('')
 const streaming = ref(false)
+// idle | streaming | done | error | stopped
+const streamStatus = ref('idle')
+const streamCharCount = ref(0)
+const streamElapsed = ref(0)
 let streamEventSource = null
+let streamStartTime = 0
+let streamLastDataTime = 0
+let streamTickTimer = null
 const streamPanel = ref(null)
 
 // markdown-it 体积较大（约 100KB），改为首次点击"AI 实时讲解"时动态加载
-let md = null
-const streamHtml = computed(() => (md ? md.render(streamText.value || '') : ''))
+// 必须用 ref：md 是异步就绪的，普通变量不会触发 computed 重算
+const md = shallowRef(null)
+const streamHtml = computed(() => {
+  // 注意：必须先读 streamText 再判断 md。
+  // 若写成 md ? md.render(streamText) : ''，md 为空时会短路，streamText 根本没被读取，
+  // computed 不会注册任何依赖 → 之后文本变化也不重算，表现为"有字数但正文空白"。
+  const text = streamText.value || ''
+  return md.value ? md.value.render(text) : ''
+})
 
 // 流式分片节流：SSE 可能高频推送，50ms 合并渲染一次，避免逐片全量重排
 const STREAM_FLUSH_INTERVAL = 50
@@ -385,6 +450,7 @@ const flushStream = () => {
   if (!streamBuffer) return
   streamText.value += streamBuffer
   streamBuffer = ''
+  streamCharCount.value = streamText.value.length
   nextTick(() => {
     if (streamPanel.value) streamPanel.value.scrollTop = streamPanel.value.scrollHeight
   })
@@ -397,7 +463,28 @@ const appendStream = (chunk) => {
   }
 }
 
-const stopStream = () => {
+// 每秒刷新耗时，并做空闲检测
+const stopStreamTick = () => {
+  if (streamTickTimer) {
+    clearInterval(streamTickTimer)
+    streamTickTimer = null
+  }
+}
+
+const startStreamTick = () => {
+  stopStreamTick()
+  streamTickTimer = setInterval(() => {
+    const now = Date.now()
+    streamElapsed.value = Math.floor((now - streamStartTime) / 1000)
+    if (now - streamLastDataTime > STREAM_IDLE_TIMEOUT) {
+      ElMessage.warning(`AI 讲解已 ${STREAM_IDLE_TIMEOUT / 1000} 秒无新内容，已中断，可点"重新讲解"重试`)
+      stopStream('error')
+    }
+  }, 1000)
+}
+
+// status: 'done' 完整结束 | 'error' 中断/失败 | 'stopped' 用户手动停止 | 不传则不改状态
+const stopStream = (status) => {
   // 关闭前冲刷残留分片，避免丢掉最后一段内容
   if (streamFlushTimer) {
     clearTimeout(streamFlushTimer)
@@ -408,7 +495,9 @@ const stopStream = () => {
     streamEventSource.close()
     streamEventSource = null
   }
+  stopStreamTick()
   streaming.value = false
+  if (status) streamStatus.value = status
 }
 
 const startStream = async () => {
@@ -420,15 +509,19 @@ const startStream = async () => {
   stopStream()
   streamText.value = ''
   streamBuffer = ''
+  streamCharCount.value = 0
+  streamElapsed.value = 0
   streaming.value = true
+  streamStatus.value = 'streaming'
 
-  if (!md) {
+  if (!md.value) {
     try {
       const { default: MarkdownIt } = await import('markdown-it')
-      md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+      md.value = new MarkdownIt({ html: false, linkify: true, breaks: true })
     } catch (error) {
       console.error('加载 markdown-it 失败:', error)
       streaming.value = false
+      streamStatus.value = 'error'
       ElMessage.error('讲解渲染组件加载失败，请刷新页面重试')
       return
     }
@@ -436,19 +529,37 @@ const startStream = async () => {
     if (!streaming.value) return
   }
 
+  streamStartTime = Date.now()
+  streamLastDataTime = Date.now()
+  startStreamTick()
+
   const salary = user.value.salary || 5000
   const direction = selectedDirection.value || '全栈开发'
   const url = `/api/level/generate/stream?salary=${salary}&direction=${encodeURIComponent(direction)}`
   streamEventSource = new EventSource(url)
   streamEventSource.onmessage = (event) => {
-    appendStream(event.data)
+    const chunk = event.data
+    streamLastDataTime = Date.now()
+    if (chunk === STREAM_END_MARK) {
+      stopStream('done')
+      return
+    }
+    if (chunk === STREAM_ERROR_MARK) {
+      ElMessage.error('AI 讲解生成失败，请稍后重试')
+      stopStream('error')
+      return
+    }
+    appendStream(chunk)
   }
   streamEventSource.onerror = () => {
-    // 服务器正常结束也会触发 onerror；若全程未收到内容，视为失败并提示
+    // 服务端正常结束也会触发 onerror；是否完整以结束标记为准
+    if (streamStatus.value === 'done') return
     if (!streamText.value && !streamBuffer) {
       ElMessage.warning('AI 讲解中断，请稍后重试')
+    } else {
+      ElMessage.warning('连接中断，讲解可能未输出完整，可点"重新讲解"重试')
     }
-    stopStream()
+    stopStream('error')
   }
 }
 
@@ -530,23 +641,35 @@ const generateLevel = async () => {
   const userSalary = user.value.salary || 5000
 
   generating.value = true
+  generateController = new AbortController()
 
   try {
     const requestData = { 
       salary: userSalary,
       direction: selectedDirection.value
     }
-    const levelData = await generateLevelAPI(requestData)
+    const levelData = await generateLevelAPI(requestData, { signal: generateController.signal })
     currentLevel.value = levelData
     selectedOptions.value = []
 
     ElMessage.success('关卡生成成功！')
   } catch (error) {
-    // 错误提示已由 request.js 拦截器统一弹出
-    console.error('生成关卡失败:', error)
+    if (isCanceledError(error)) {
+      // 仅在用户主动取消时提示；组件卸载触发的 abort 不提示
+      if (!isUnmounted) ElMessage.info('已取消生成')
+    } else {
+      // 其余错误提示已由 request.js 拦截器统一弹出
+      console.error('生成关卡失败:', error)
+    }
   } finally {
     generating.value = false
+    generateController = null
   }
+}
+
+// 取消生成关卡（AI 生成耗时长，允许中途放弃）
+const cancelGenerate = () => {
+  generateController?.abort()
 }
 
 // 拖拽开始
@@ -613,6 +736,7 @@ const submitAnswer = async () => {
   }
 
   submitting.value = true
+  submitController = new AbortController()
 
   try {
     const submitData = {
@@ -620,17 +744,31 @@ const submitAnswer = async () => {
       userOptions: selectedOptions.value
     }
     
-    const result = await submitAnswerAPI(submitData)
+    const result = await submitAnswerAPI(submitData, { signal: submitController.signal })
     
     // 薪资以后端为准：后端已原子更新，刷新当前用户同步到界面
     await userStore.getCurrentUser()
     
     router.push(`/result/${result.id}`)
   } catch (error) {
-    // 错误提示已由 request.js 拦截器统一弹出
-    console.error('提交答案失败:', error)
+    if (isCanceledError(error)) {
+      // 取消只是断开等待，后端可能已经完成评分并落库，需要明确告知
+      if (!isUnmounted) {
+        ElMessage.warning('已取消等待，本次作答可能已被记录，可在"闯关历史"中查看')
+      }
+    } else {
+      // 其余错误提示已由 request.js 拦截器统一弹出
+      console.error('提交答案失败:', error)
+    }
     submitting.value = false
+  } finally {
+    submitController = null
   }
+}
+
+// 取消等待评分（注意：后端可能已完成评分并落库）
+const cancelSubmit = () => {
+  submitController?.abort()
 }
 
 // 重置关卡
@@ -704,9 +842,12 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  // 组件销毁时清理所有定时器
+  isUnmounted = true
+  // 组件销毁时清理所有定时器，并中断未完成的长耗时请求
   stopRandomMovement(loadingInterval)
   stopRandomMovement(submitLoadingInterval)
+  generateController?.abort()
+  submitController?.abort()
 })
 </script>
 
@@ -725,6 +866,21 @@ onUnmounted(() => {
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 10px;
+}
+.stream-state {
+  margin-left: 8px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.stream-state.streaming {
+  color: var(--accent-gold-text);
+}
+.stream-state.done {
+  color: var(--salary-down);
+}
+.stream-state.error {
+  color: var(--salary-up);
 }
 .stream-text {
   word-break: break-word;

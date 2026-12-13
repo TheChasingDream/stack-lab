@@ -22,6 +22,11 @@ spring:
     timeout: 86400s
     redis:
       namespace: spring:session
+  # 异步请求超时：SSE 流式讲解最长允许 5 分钟。
+  # 不配置时走容器默认值（Tomcat 30s），讲解稍慢就会被中途掐断，且前端收不到任何提示。
+  mvc:
+    async:
+      request-timeout: 300000
 server:
   port: 8123
   servlet:

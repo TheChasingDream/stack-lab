@@ -2,11 +2,21 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
 // 创建axios实例
+// 默认超时 60s；AI 生成/评分等长耗时接口在各自 api 里单独放宽到 300s
 const request = axios.create({
   baseURL: '/api',
-  timeout: 300000,
+  timeout: 60000,
   withCredentials: true // 携带cookie
 })
+
+// 是否为调用方主动取消（AbortController.abort()），供业务层区分处理
+export const isCanceledError = (error) =>
+  axios.isCancel(error) || error?.code === 'ERR_CANCELED'
+
+// 是否为超时
+const isTimeoutError = (error) =>
+  error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')
+
 
 // 40100 未登录/登录过期：清登录态并跳登录页（动态 import 规避与 router/store 的循环依赖）
 function handleUnauthorized() {
@@ -59,6 +69,18 @@ request.interceptors.response.use(
     return Promise.reject(new Error(data.message || '请求失败'))
   },
   (error) => {
+    // 主动取消：不做任何全局提示，由调用方决定是否告知用户
+    if (isCanceledError(error)) {
+      return Promise.reject(error)
+    }
+
+    // 超时：与"网络连接失败"区分开，提示更准确
+    if (isTimeoutError(error)) {
+      console.error('请求超时:', error)
+      ElMessage.error('请求超时，请稍后重试')
+      return Promise.reject(error)
+    }
+
     console.error('请求错误:', error)
     
     if (error.response) {

@@ -1,8 +1,8 @@
 import request from '../utils/request'
 
-// 提交答案
-export const submitAnswer = (data) => {
-  return request.post('/user-level/submit', data)
+// 提交答案（AI 评分长耗时：超时放宽到 300s，支持传入 config.signal 取消）
+export const submitAnswer = (data, config = {}) => {
+  return request.post('/user-level/submit', data, { timeout: 300000, ...config })
 }
 
 // 获取闯关详情

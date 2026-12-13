@@ -16,9 +16,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * 关卡接口
@@ -27,6 +30,18 @@ import reactor.core.publisher.Flux;
 @RequestMapping("/level")
 @Tag(name = "关卡接口")
 public class LevelController {
+
+    private static final Logger log = LoggerFactory.getLogger(LevelController.class);
+
+    /**
+     * 流式结束标记：前端据此判定"已完整输出"，与"连接被中途掐断"区分开
+     */
+    public static final String STREAM_END = "[[STREAM_END]]";
+
+    /**
+     * 流式异常标记：前端据此判定"生成失败"
+     */
+    public static final String STREAM_ERROR = "[[STREAM_ERROR]]";
 
     @Resource
     private LevelService levelService;
@@ -67,7 +82,14 @@ public class LevelController {
         Integer s = salary != null ? salary : user.getSalary();
         String d = (direction == null || direction.isBlank()) ? "全栈开发" : direction;
         String userMessage = "当前薪资：" + s + "，学习方向：" + d;
-        return levelStreamingAiService.stream(userMessage);
+        return levelStreamingAiService.stream(userMessage)
+                // 末尾补结束标记，前端才能区分"完整输出"与"连接被掐断"
+                .concatWith(Mono.just(STREAM_END))
+                // 响应已开始后异常无法再走全局异常处理器，这里转成标记事件回传
+                .onErrorResume(e -> {
+                    log.error("AI 流式讲解失败, userId={}", user.getId(), e);
+                    return Flux.just(STREAM_ERROR);
+                });
     }
 
     @GetMapping("/{id}")
