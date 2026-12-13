@@ -44,7 +44,7 @@ springdoc:
   group-configs:
     - group: 'default'
       paths-to-match: '/**'
-      packages-to-scan: com.yupi.codertestbackend.controller
+      packages-to-scan: com.thechasingdream.codertest.controller
 # knife4j
 knife4j:
   enable: true
