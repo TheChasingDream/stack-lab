@@ -1,6 +1,5 @@
 package com.yupi.codertestbackend.config;
 
-import com.yupi.codertestbackend.service.ai.InterviewQuestionSearchTool;
 import com.yupi.codertestbackend.service.ai.LearningResourceTool;
 import com.yupi.codertestbackend.service.ai.LevelGenerationAiService;
 import com.yupi.codertestbackend.service.ai.LevelStreamingAiService;
@@ -30,9 +29,6 @@ public class AiConfig {
     @Value("${langchain4j.dashscope.temperature:0.7}")
     private Float temperature;
     
-    @Resource
-    private InterviewQuestionSearchTool interviewQuestionSearchTool;
-
     @Resource
     private LearningResourceTool learningResourceTool;
 
@@ -91,7 +87,7 @@ public class AiConfig {
     public ResultReportAiService resultReportAiService(ChatModel chatModel) {
         return AiServices.builder(ResultReportAiService.class)
                 .chatModel(chatModel)
-                .tools(interviewQuestionSearchTool, learningResourceTool)
+                .tools(learningResourceTool)
                 .build();
     }
 }
