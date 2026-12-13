@@ -12,6 +12,66 @@
 
 const FALLBACK_TITLE = '图表渲染失败，点击查看代码'
 
+/**
+ * Mermaid 主题：与站点沙黄/棕褐/金色令牌对齐。
+ *
+ * mermaid 默认主题的节点是淡紫色（#ECECFF / 边框 #9370DB），放在整套棕金配色里
+ * 像没做完的样式。这里用 theme: 'base' + themeVariables 换成站点令牌，
+ * 数值与 App.vue 的 :root 保持一致（改动令牌时这里要同步）。
+ *
+ * 对比度实测：节点文字 12.8:1、连线/边框 vs 卡片底 4.89:1（图形要求 >= 3:1，
+ * 比默认紫的 3.67:1 更高）。
+ */
+const MERMAID_CONFIG = {
+  startOnLoad: false,
+  securityLevel: 'strict',
+  theme: 'base',
+  fontFamily: "system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif",
+  themeVariables: {
+    // 通用
+    background: '#FEFCF7', // --bg-card
+    textColor: '#3C2415', // --text-primary
+    fontSize: '14px',
+
+    // flowchart 节点
+    primaryColor: '#F5F1E8', // --bg-secondary
+    primaryTextColor: '#3C2415', // --text-primary（节点底 12.8:1）
+    primaryBorderColor: '#806C52', // --primary-brown
+    secondaryColor: '#F5DEB3', // --secondary-sand
+    tertiaryColor: '#FAF7F0', // --bg-primary
+    mainBkg: '#F5F1E8',
+    nodeBorder: '#806C52',
+    nodeTextColor: '#3C2415',
+
+    // 连线与箭头
+    lineColor: '#806C52', // 4.89:1 on 卡片底
+    defaultLinkColor: '#806C52',
+    arrowheadColor: '#806C52',
+    edgeLabelBackground: '#FEFCF7',
+
+    // subgraph / cluster（提示词已禁用 subgraph，保留以防模型不遵守）
+    clusterBkg: '#FAF7F0',
+    clusterBorder: '#D2BC98', // --border-light
+    titleColor: '#3C2415',
+
+    // sequenceDiagram（提示词允许的第二种图）
+    actorBkg: '#F5F1E8',
+    actorBorder: '#806C52',
+    actorTextColor: '#3C2415',
+    actorLineColor: '#806C52',
+    signalColor: '#3C2415',
+    signalTextColor: '#3C2415',
+    labelBoxBkgColor: '#F5F1E8',
+    labelBoxBorderColor: '#D2BC98',
+    labelTextColor: '#3C2415',
+    noteBkgColor: '#F5DEB3',
+    noteBorderColor: '#D2B48C', // --border-medium
+    noteTextColor: '#3C2415',
+    activationBkgColor: '#F5DEB3',
+    sequenceNumberColor: '#FEFCF7'
+  }
+}
+
 /** 用 DOM API 构造兜底节点，避免把模型生成的内容当 HTML 解析 */
 const buildFallback = (source, error) => {
   const details = document.createElement('details')
@@ -49,7 +109,7 @@ export function mermaidPlugin() {
         if (!mermaid) {
           const mod = await import('mermaid')
           mermaid = mod.default
-          mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })
+          mermaid.initialize(MERMAID_CONFIG)
         }
 
         let index = 0
