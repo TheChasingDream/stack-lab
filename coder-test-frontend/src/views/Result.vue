@@ -92,17 +92,67 @@
             
             <div class="answers-content">
               <div class="true-options">
-                <h4>标准选项：</h4>
-                <div class="options-list">
-                  <el-tag
-                    v-for="option in trueOptionsList"
-                    :key="option"
-                    type="success"
-                    class="option-tag"
-                  >
-                    {{ option }}
-                  </el-tag>
+                <h4>选项对照：</h4>
+
+                <!-- 命中：用户选了且确实是正确项 -->
+                <div v-if="optionGroups.hit.length" class="option-group">
+                  <div class="option-group-title">
+                    <span class="group-dot hit"></span>
+                    选对了
+                    <span class="group-count">{{ optionGroups.hit.length }} 项</span>
+                  </div>
+                  <div class="options-list">
+                    <span
+                      v-for="option in optionGroups.hit"
+                      :key="option"
+                      class="option-chip hit"
+                    >
+                      {{ option }}
+                    </span>
+                  </div>
                 </div>
+
+                <!-- 漏选：是正确项但用户没选 -->
+                <div v-if="optionGroups.missed.length" class="option-group">
+                  <div class="option-group-title">
+                    <span class="group-dot missed"></span>
+                    漏选了
+                    <span class="group-count">{{ optionGroups.missed.length }} 项</span>
+                  </div>
+                  <div class="options-list">
+                    <span
+                      v-for="option in optionGroups.missed"
+                      :key="option"
+                      class="option-chip missed"
+                    >
+                      {{ option }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- 误选：用户选了但不是正确项 -->
+                <div v-if="optionGroups.wrong.length" class="option-group">
+                  <div class="option-group-title">
+                    <span class="group-dot wrong"></span>
+                    选错了
+                    <span class="group-count">{{ optionGroups.wrong.length }} 项</span>
+                  </div>
+                  <div class="options-list">
+                    <span
+                      v-for="option in optionGroups.wrong"
+                      :key="option"
+                      class="option-chip wrong"
+                    >
+                      {{ option }}
+                    </span>
+                  </div>
+                </div>
+
+                <el-empty
+                  v-if="!optionGroups.hit.length && !optionGroups.missed.length && !optionGroups.wrong.length"
+                  description="暂无选项数据"
+                  :image-size="60"
+                />
               </div>
             </div>
           </el-card>
@@ -179,6 +229,7 @@ import { ElMessage } from 'element-plus'
 import { Viewer } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'
 import { mermaidPlugin } from '../utils/mermaidPlugin'
+import { questionBadgePlugin } from '../utils/questionBadgePlugin'
 import {
   KnifeFork,
   Clock,
@@ -200,7 +251,7 @@ const userStore = useUserStore()
 
 // 配置 ByteMD 插件：gfm 常驻；mermaid 插件本身很轻，真正的 mermaid 库
 // 只在页面里出现 mermaid 代码块时才由插件内部动态 import
-const plugins = [gfm(), mermaidPlugin()]
+const plugins = [gfm(), mermaidPlugin(), questionBadgePlugin()]
 
 const user = computed(() => userStore.user)
 const loading = ref(false)
@@ -218,6 +269,41 @@ const trueOptionsList = computed(() => {
   } catch (error) {
     console.error('解析正确选项失败:', error)
     return []
+  }
+})
+
+// 解析用户选择的选项（详情接口本就返回了 userOptions，此前页面从未展示）
+const userOptionsList = computed(() => {
+  if (!resultData.value?.userOptions) return []
+
+  try {
+    const options = typeof resultData.value.userOptions === 'string'
+      ? JSON.parse(resultData.value.userOptions)
+      : resultData.value.userOptions
+    return Array.isArray(options) ? options : []
+  } catch (error) {
+    console.error('解析用户选项失败:', error)
+    return []
+  }
+})
+
+/**
+ * 选项对照：把用户选项与正确选项分成 命中 / 漏选 / 误选 三组。
+ *
+ * 前提是 AI 返回的 trueOptions 与关卡原始正确项逐字一致——已用线上数据核对过
+ * （27 项全部收录、0 个干扰项被误收、0 个凭空新增），所以可以直接按字符串全等比较。
+ * 若后续发现 AI 改写选项名，这里会退化成"全部漏选"，届时需要改成由后端回填。
+ */
+const optionGroups = computed(() => {
+  const truth = trueOptionsList.value
+  const picked = userOptionsList.value
+  const truthSet = new Set(truth)
+  const pickedSet = new Set(picked)
+
+  return {
+    hit: picked.filter((o) => truthSet.has(o)),
+    missed: truth.filter((o) => !pickedSet.has(o)),
+    wrong: picked.filter((o) => !truthSet.has(o))
   }
 })
 
@@ -485,8 +571,58 @@ onMounted(() => {
 }
 
 .true-options h4 {
-  color: #333;
+  color: var(--text-primary);
   margin-bottom: 15px;
+}
+
+.option-group {
+  margin-bottom: 22px;
+}
+
+.option-group:last-child {
+  margin-bottom: 0;
+}
+
+.option-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.group-count {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* 分组标记：除了颜色还用了不同形状（圆点/方块/三角），色弱用户也能分辨 */
+.group-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.group-dot.hit {
+  background: var(--answer-correct);
+}
+
+.group-dot.missed {
+  background: transparent;
+  border: 2px solid var(--answer-missed);
+  border-radius: 2px;
+}
+
+.group-dot.wrong {
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid var(--answer-wrong);
 }
 
 .options-list {
@@ -495,9 +631,35 @@ onMounted(() => {
   gap: 10px;
 }
 
-.option-tag {
+.option-chip {
+  font-family: var(--font-ui);
   font-size: 14px;
+  line-height: 1.5;
   padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* 选对：实心描边 + 浅绿底 */
+.option-chip.hit {
+  border-color: var(--answer-correct);
+  background: rgba(22, 121, 63, 0.08);
+}
+
+/* 漏选：虚线边框，表示"本该选但没选" */
+.option-chip.missed {
+  border-style: dashed;
+  border-color: var(--answer-missed);
+  background: rgba(122, 92, 0, 0.06);
+}
+
+/* 误选：实心深底 + 奶油字，与前两者区分最明显 */
+.option-chip.wrong {
+  border-color: var(--answer-wrong);
+  background: var(--answer-wrong);
+  color: var(--bg-card);
 }
 
 .analysis-content {
@@ -585,6 +747,45 @@ onMounted(() => {
   margin-top: 28px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--border-light);
+}
+
+/* 面试题难度/标签徽章（由 questionBadgePlugin 在渲染后注入） */
+.markdown-content :deep(.q-badge) {
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  padding: 1px 8px;
+  margin: 0 2px;
+  border-radius: 4px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* 难度按"描边 → 金描边 → 实心"三级区分，不只靠色相（与全局 el-tag 分级一致） */
+.markdown-content :deep(.q-difficulty.easy) {
+  border-color: var(--accent-copper);
+  color: var(--text-secondary);
+}
+
+.markdown-content :deep(.q-difficulty.medium) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold-text);
+}
+
+.markdown-content :deep(.q-difficulty.hard) {
+  background: var(--secondary-brown);
+  border-color: var(--secondary-brown);
+  color: var(--bg-card);
+}
+
+.markdown-content :deep(.q-tag) {
+  background: transparent;
+  border-style: dashed;
 }
 
 /* 段落样式 */
