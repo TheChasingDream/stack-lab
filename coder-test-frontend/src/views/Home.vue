@@ -244,9 +244,10 @@ onMounted(() => {
   bottom: 0;
   background: linear-gradient(
     135deg,
-    rgba(60, 36, 21, 0.8) 0%,
-    rgba(139, 115, 85, 0.6) 50%,
-    rgba(210, 180, 140, 0.4) 100%
+    /* 统一用深棕遮罩：原渐变右端过浅，金色文字在亮照片上只有 1.55:1 */
+    rgba(60, 36, 21, 0.85) 0%,
+    rgba(60, 36, 21, 0.75) 50%,
+    rgba(60, 36, 21, 0.65) 100%
   );
   display: flex;
   align-items: center;
@@ -276,7 +277,7 @@ onMounted(() => {
   font-size: 20px;
   font-weight: 500;
   margin-bottom: 24px;
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
   letter-spacing: 2px;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
 }
@@ -314,7 +315,7 @@ onMounted(() => {
 }
 
 .salary-icon {
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
   font-size: 22px;
 }
 
@@ -323,7 +324,7 @@ onMounted(() => {
 }
 
 .salary-value {
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
   font-size: 20px;
   font-weight: 700;
 }
@@ -656,7 +657,7 @@ onMounted(() => {
 }
 
 .ranking-salary {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
   font-weight: 600;
   font-size: 14px;
 }

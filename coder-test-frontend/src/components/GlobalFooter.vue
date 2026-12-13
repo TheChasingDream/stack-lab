@@ -133,7 +133,7 @@ const currentYear = computed(() => {
 .footer-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--accent-gold);
+  color: var(--bg-card);
   margin: 0 0 20px 0;
   letter-spacing: 1px;
   text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
@@ -155,7 +155,7 @@ const currentYear = computed(() => {
 }
 
 .footer-protocol-button {
-  color: var(--secondary-sand);
+  color: var(--bg-card);
   text-decoration: none;
   font-size: 14px;
   line-height: 1.5;
@@ -177,7 +177,7 @@ const currentYear = computed(() => {
 }
 
 .footer-protocol-button:hover {
-  color: var(--accent-gold);
+  color: #FFFFFF;
   transform: translateX(4px);
 }
 
@@ -206,7 +206,7 @@ const currentYear = computed(() => {
 
 .qrcode-text {
   font-size: 12px;
-  color: #999;
+  color: var(--bg-card);
   line-height: 1.3;
   margin-bottom: 6px;
   margin-left: 4px;
@@ -216,7 +216,7 @@ const currentYear = computed(() => {
 .copyright-footer {
   text-align: center;
   margin-bottom: 40px;
-  color: var(--secondary-sand);
+  color: var(--bg-card);
   font-size: 14px;
   padding: 30px 20px 0;
   border-top: 1px solid rgba(210, 180, 140, 0.2);
@@ -241,7 +241,7 @@ const currentYear = computed(() => {
 
 .footer-protocol-link,
 .footer-about-me {
-  color: var(--secondary-sand);
+  color: var(--bg-card);
   text-decoration: none;
   margin: 0 12px;
   transition: all 0.3s ease;
@@ -263,7 +263,7 @@ const currentYear = computed(() => {
 
 .footer-protocol-link:hover,
 .footer-about-me:hover {
-  color: var(--accent-gold);
+  color: #FFFFFF;
 }
 
 .footer-protocol-link:hover::before,

@@ -180,7 +180,7 @@ const openNicknameDialog = () => {
 .logo-icon {
   font-size: 28px;
   margin-right: 12px;
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
   filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.3));
 }
 
@@ -210,12 +210,13 @@ const openNicknameDialog = () => {
 }
 
 .salary-icon {
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
   font-size: 16px;
 }
 
+/* 14px 正文压深棕底需 4.5:1，金色系达不到，改用奶油色（4.89:1） */
 .salary-text {
-  color: var(--accent-gold);
+  color: var(--bg-card);
 }
 
 .user-info {

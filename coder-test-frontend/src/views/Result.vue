@@ -358,7 +358,7 @@ onMounted(() => {
 }
 
 .score-circle.excellent {
-  --score-color: var(--accent-gold);
+  --score-color: var(--accent-gold-text);
 }
 
 .score-circle.good {
@@ -434,19 +434,19 @@ onMounted(() => {
 }
 
 .salary-increase {
-  color: #67c23a;
+  color: var(--salary-up);
 }
 
 .salary-decrease {
-  color: #f56c6c;
+  color: var(--salary-down);
 }
 
 .salary-neutral {
-  color: #909399;
+  color: var(--salary-flat);
 }
 
 .current-salary {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
   font-weight: bold;
   font-size: 18px;
 }
@@ -481,7 +481,7 @@ onMounted(() => {
 }
 
 .section-title .el-icon {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
   font-size: 22px;
 }
 
@@ -659,8 +659,8 @@ onMounted(() => {
 }
 
 .markdown-content :deep(a:hover) {
-  color: var(--accent-gold);
-  border-bottom-color: var(--accent-gold);
+  color: var(--accent-gold-text);
+  border-bottom-color: var(--accent-gold-text);
 }
 
 /* 分割线样式 */
@@ -741,7 +741,7 @@ onMounted(() => {
 }
 
 .mianshiya-link:hover {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
 }
 
 @media (max-width: 768px) {

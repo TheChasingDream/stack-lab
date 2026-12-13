@@ -801,7 +801,7 @@ onUnmounted(() => {
 
 .star-icon {
   font-size: 24px;
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
 }
 
 .featured-content {
@@ -896,7 +896,7 @@ onUnmounted(() => {
 }
 
 .target-salary {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
   font-weight: 600;
 }
 

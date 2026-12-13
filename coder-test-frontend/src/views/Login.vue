@@ -181,7 +181,7 @@ const handleLogin = async () => {
 
 .header-icon .el-icon {
   font-size: 40px;
-  color: var(--accent-gold);
+  color: var(--accent-gold-on-dark);
 }
 
 .login-header h2 {
@@ -276,7 +276,7 @@ const handleLogin = async () => {
 }
 
 .register-link:hover, .home-link:hover {
-  color: var(--accent-gold) !important;
+  color: var(--accent-gold-text) !important;
 }
 
 .register-link:hover::after, .home-link:hover::after {

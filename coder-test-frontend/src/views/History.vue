@@ -343,12 +343,6 @@ onMounted(() => {
   height: 120px;
 }
 
-.stats-section :deep(.el-card:hover) {
-  transform: translateY(-4px) !important;
-  box-shadow: 0 12px 32px var(--shadow-medium) !important;
-  border-color: var(--border-medium) !important;
-}
-
 .stat-content {
   display: flex;
   align-items: center;
@@ -358,7 +352,7 @@ onMounted(() => {
 
 .stat-icon {
   margin-right: 20px;
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
 }
 
 .stat-number {
@@ -369,15 +363,15 @@ onMounted(() => {
 }
 
 .stat-number.positive {
-  color: var(--accent-gold);
+  color: var(--salary-up);
 }
 
 .stat-number.negative {
-  color: var(--secondary-brown);
+  color: var(--salary-down);
 }
 
 .stat-number.neutral {
-  color: var(--text-muted);
+  color: var(--salary-flat);
 }
 
 .stat-label {
@@ -481,22 +475,22 @@ onMounted(() => {
 }
 
 .salary-positive {
-  color: var(--accent-gold);
-  background: rgba(218, 165, 32, 0.1);
+  color: var(--salary-up);
+  background: rgba(192, 57, 43, 0.1);
 }
 
 .salary-negative {
-  color: var(--secondary-brown);
-  background: rgba(160, 82, 45, 0.1);
+  color: var(--salary-down);
+  background: rgba(22, 121, 63, 0.1);
 }
 
 .salary-neutral {
-  color: var(--text-muted);
-  background: rgba(139, 125, 107, 0.1);
+  color: var(--salary-flat);
+  background: rgba(107, 91, 71, 0.1);
 }
 
 .arrow-icon {
-  color: var(--accent-gold);
+  color: var(--accent-gold-text);
   font-size: 18px;
 }
 
