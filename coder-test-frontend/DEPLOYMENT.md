@@ -49,9 +49,40 @@ server {
     root /path/to/dist;
     index index.html;
 
+    # 文本类资源压缩（JS/CSS/JSON/SVG 收益最大）
+    gzip on;
+    gzip_min_length 1024;
+    gzip_comp_level 6;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/wasm
+        image/svg+xml;
+
+    # 可选：若编译了 ngx_brotli 模块，brotli 压缩率优于 gzip
+    # brotli on;
+    # brotli_comp_level 6;
+    # brotli_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+
     # 处理 Vue Router 的历史模式
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    # 带内容哈希的构建产物可长期缓存（文件名变化即自动失效）
+    location /assets {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # index.html 不缓存，保证发版后能拿到新的资源引用
+    location = /index.html {
+        add_header Cache-Control "no-cache";
     }
 
     # API 代理到后端
@@ -61,9 +92,16 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 流式讲解（SSE）需要关闭代理缓冲，否则会攒批下发
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 300s;
     }
 }
 ```
+
+> 校验压缩是否生效：`curl -H "Accept-Encoding: gzip" -I https://your-domain.com/assets/index-*.js`，响应头应出现 `Content-Encoding: gzip`。
 
 #### 使用 Apache
 在 `dist` 目录创建 `.htaccess` 文件：

@@ -314,7 +314,6 @@ import { useUserStore } from '../stores/user'
 import { generateLevel as generateLevelAPI, getFeaturedLevels } from '../api/level'
 import { submitAnswer as submitAnswerAPI } from '../api/userLevel'
 import { ElMessage } from 'element-plus'
-import MarkdownIt from 'markdown-it'
 import {
   MagicStick,
   Check,
@@ -324,7 +323,7 @@ import {
   VideoPlay
 } from '@element-plus/icons-vue'
 import GlobalNavbar from '../components/GlobalNavbar.vue'
-import loadingIcon from '../assets/loading.png'
+import loadingIcon from '../assets/loading.png?format=webp'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -371,10 +370,40 @@ const streamText = ref('')
 const streaming = ref(false)
 let streamEventSource = null
 const streamPanel = ref(null)
-const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
-const streamHtml = computed(() => md.render(streamText.value || ''))
+
+// markdown-it 体积较大（约 100KB），改为首次点击"AI 实时讲解"时动态加载
+let md = null
+const streamHtml = computed(() => (md ? md.render(streamText.value || '') : ''))
+
+// 流式分片节流：SSE 可能高频推送，50ms 合并渲染一次，避免逐片全量重排
+const STREAM_FLUSH_INTERVAL = 50
+let streamBuffer = ''
+let streamFlushTimer = null
+
+const flushStream = () => {
+  streamFlushTimer = null
+  if (!streamBuffer) return
+  streamText.value += streamBuffer
+  streamBuffer = ''
+  nextTick(() => {
+    if (streamPanel.value) streamPanel.value.scrollTop = streamPanel.value.scrollHeight
+  })
+}
+
+const appendStream = (chunk) => {
+  streamBuffer += chunk
+  if (!streamFlushTimer) {
+    streamFlushTimer = setTimeout(flushStream, STREAM_FLUSH_INTERVAL)
+  }
+}
 
 const stopStream = () => {
+  // 关闭前冲刷残留分片，避免丢掉最后一段内容
+  if (streamFlushTimer) {
+    clearTimeout(streamFlushTimer)
+    streamFlushTimer = null
+  }
+  flushStream()
   if (streamEventSource) {
     streamEventSource.close()
     streamEventSource = null
@@ -382,7 +411,7 @@ const stopStream = () => {
   streaming.value = false
 }
 
-const startStream = () => {
+const startStream = async () => {
   if (!user.value) {
     ElMessage.error('用户未登录，请先登录')
     router.push('/login')
@@ -390,20 +419,33 @@ const startStream = () => {
   }
   stopStream()
   streamText.value = ''
+  streamBuffer = ''
   streaming.value = true
+
+  if (!md) {
+    try {
+      const { default: MarkdownIt } = await import('markdown-it')
+      md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+    } catch (error) {
+      console.error('加载 markdown-it 失败:', error)
+      streaming.value = false
+      ElMessage.error('讲解渲染组件加载失败，请刷新页面重试')
+      return
+    }
+    // 加载期间用户可能已点"停止"或组件已卸载
+    if (!streaming.value) return
+  }
+
   const salary = user.value.salary || 5000
   const direction = selectedDirection.value || '全栈开发'
   const url = `/api/level/generate/stream?salary=${salary}&direction=${encodeURIComponent(direction)}`
   streamEventSource = new EventSource(url)
   streamEventSource.onmessage = (event) => {
-    streamText.value += event.data
-    nextTick(() => {
-      if (streamPanel.value) streamPanel.value.scrollTop = streamPanel.value.scrollHeight
-    })
+    appendStream(event.data)
   }
   streamEventSource.onerror = () => {
     // 服务器正常结束也会触发 onerror；若全程未收到内容，视为失败并提示
-    if (!streamText.value) {
+    if (!streamText.value && !streamBuffer) {
       ElMessage.warning('AI 讲解中断，请稍后重试')
     }
     stopStream()
