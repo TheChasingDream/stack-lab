@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -80,7 +81,16 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
         // 1. 解析关卡的正确答案
         List<String> trueOptions = extractTrueOptions(level.getOptions());
 
-        // 2. 拼接用户消息并调用AI生成详细的结果报告（失败会抛业务异常，不落任何记录）
+        // 2. 先在代码里算好三组对照，再连同数量一起喂给模型。
+        //    实测模型会自己数错：某次作答实际是"选对 10 项 / 选错 8 项"，
+        //    报告里却写成"你选了 7 个合理选项…混入了 5 个"。数量由代码给死，模型只负责措辞。
+        Set<String> trueSet = new HashSet<>(trueOptions);
+        Set<String> pickedSet = new HashSet<>(userOptions);
+        List<String> hitOptions = userOptions.stream().filter(trueSet::contains).distinct().toList();
+        List<String> wrongOptions = userOptions.stream().filter(o -> !trueSet.contains(o)).distinct().toList();
+        List<String> missedOptions = trueOptions.stream().filter(o -> !pickedSet.contains(o)).toList();
+
+        // 3. 拼接用户消息并调用AI生成详细的结果报告（失败会抛业务异常，不落任何记录）
         // 学习方向必须带上：提示词要求用它调用学习资源工具，缺失时模型只能拿技术关键词去调，
         // 结果落到工具的兜底文案，报告里会出现好几行一模一样的"通用建议"
         String direction = StrUtil.isBlank(level.getDirection()) ? "全栈开发" : level.getDirection();
@@ -97,6 +107,12 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
                 ### 本关卡的正确选项
                 %s
                 
+                ### 作答统计（由程序精确统计，reason 字段引用数量时必须与此完全一致，不得自行清点）
+                - 用户共选择 %d 项
+                - 选对 %d 项：%s
+                - 选错 %d 项：%s
+                - 漏选 %d 项：%s
+                
                 ### 用户的学习方向
                 %s
                 
@@ -107,6 +123,10 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
                 level.getLevelDesc(),
                 JSONUtil.toJsonStr(userOptions),
                 JSONUtil.toJsonStr(trueOptions),
+                userOptions.size(),
+                hitOptions.size(), JSONUtil.toJsonStr(hitOptions),
+                wrongOptions.size(), JSONUtil.toJsonStr(wrongOptions),
+                missedOptions.size(), JSONUtil.toJsonStr(missedOptions),
                 direction,
                 user.getSalary()
             );
@@ -123,7 +143,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
         userLevel.setSalaryChange(aiResponse.getSalaryChange());
         userLevel.setSuggest(aiResponse.getSuggest());
         userLevel.setReason(aiResponse.getReason());
-        userLevel.setTrueOptions(JSONUtil.toJsonStr(aiResponse.getTrueOptions()));
+        // 正确选项用关卡里的原始数据，不用 AI 回传的：报告页要靠它与用户选项做逐字比对
+        // 来分出"选对/漏选/选错"，AI 一旦改写选项措辞就会让全部正确项退化成"漏选"
+        userLevel.setTrueOptions(JSONUtil.toJsonStr(trueOptions));
         userLevel.setStandardAnswer(aiResponse.getStandardAnswer());
         userLevel.setRecommendedQuestions(aiResponse.getRecommendedQuestions());
 

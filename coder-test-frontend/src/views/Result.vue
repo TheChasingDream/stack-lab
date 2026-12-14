@@ -290,9 +290,8 @@ const userOptionsList = computed(() => {
 /**
  * 选项对照：把用户选项与正确选项分成 命中 / 漏选 / 误选 三组。
  *
- * 前提是 AI 返回的 trueOptions 与关卡原始正确项逐字一致——已用线上数据核对过
- * （27 项全部收录、0 个干扰项被误收、0 个凭空新增），所以可以直接按字符串全等比较。
- * 若后续发现 AI 改写选项名，这里会退化成"全部漏选"，届时需要改成由后端回填。
+ * trueOptions 由后端从关卡原始选项里直接回填（不再用 AI 回传的那份），
+ * 因此与用户选项逐字一致，可以直接按字符串全等比较。
  */
 const optionGroups = computed(() => {
   const truth = trueOptionsList.value
