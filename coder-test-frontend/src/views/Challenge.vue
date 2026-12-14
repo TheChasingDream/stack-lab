@@ -523,8 +523,14 @@ const startStream = async () => {
 
   if (!md.value) {
     try {
-      const { default: MarkdownIt } = await import('markdown-it')
+      const [{ default: MarkdownIt }, { cjkEmphasisPlugin }] = await Promise.all([
+        import('markdown-it'),
+        import('../utils/cjkEmphasis')
+      ])
       md.value = new MarkdownIt({ html: false, linkify: true, breaks: true })
+      // 中文两侧的 ** 紧贴标点时会被 CommonMark 的 flanking 规则判为非法，
+      // 不修就会满屏星号（见 cjkEmphasis.js 顶部说明）
+      md.value.use(cjkEmphasisPlugin)
     } catch (error) {
       console.error('加载 markdown-it 失败:', error)
       streaming.value = false

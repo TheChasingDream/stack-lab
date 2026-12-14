@@ -230,6 +230,7 @@ import { Viewer } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'
 import { mermaidPlugin } from '../utils/mermaidPlugin'
 import { questionBadgePlugin } from '../utils/questionBadgePlugin'
+import { remarkCjkEmphasis } from '../utils/cjkEmphasis'
 import {
   KnifeFork,
   Clock,
@@ -250,8 +251,16 @@ const router = useRouter()
 const userStore = useUserStore()
 
 // 配置 ByteMD 插件：gfm 常驻；mermaid 插件本身很轻，真正的 mermaid 库
-// 只在页面里出现 mermaid 代码块时才由插件内部动态 import
-const plugins = [gfm(), mermaidPlugin(), questionBadgePlugin()]
+// 只在页面里出现 mermaid 代码块时才由插件内部动态 import。
+// cjkEmphasis 补的是 micromark 因 CommonMark flanking 规则漏掉的中文加粗
+// （`**"中文"**` 这类写法会被判非法，星号原样输出），历史报告里尚未出现，
+// 属于防患于未然。
+const plugins = [
+  gfm(),
+  mermaidPlugin(),
+  questionBadgePlugin(),
+  { remark: (processor) => processor.use(remarkCjkEmphasis) }
+]
 
 const user = computed(() => userStore.user)
 const loading = ref(false)
