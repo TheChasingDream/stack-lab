@@ -106,9 +106,10 @@
             </div>
 
             <!-- 加载提示：spinner + 文案 + 已等待时长（AI 生成可能几十秒，需要知道还在跑） -->
+            <!-- 文案会区分"按讲解生成"与"随机生成"，讲解没被带上时一眼可见 -->
             <div v-if="generating" class="loading-row" role="status" aria-live="polite">
               <span class="spinner" aria-hidden="true"></span>
-              <span class="loading-text">正在生成关卡… 已等待 {{ generateElapsed }}s</span>
+              <span class="loading-text">{{ generateHint }} 已等待 {{ generateElapsed }}s</span>
             </div>
           </div>
         </el-card>
@@ -423,6 +424,18 @@ let streamLastDataTime = 0
 let streamTickTimer = null
 const streamPanel = ref(null)
 
+/**
+ * 生成关卡时是否会带上讲解。
+ * 只有讲解"完整输出"时才带：被中断或手动停止的讲解是半截内容，
+ * 拿它约束生成的关卡，反而会让题目跟着残缺的预告跑偏。
+ */
+const willFollowExplanation = computed(() => streamStatus.value === 'done' && !!streamText.value)
+
+// 加载文案区分两种情况：讲解有没有真的被带上，看一眼就知道
+const generateHint = computed(() =>
+  willFollowExplanation.value ? '正在按讲解生成关卡…' : '正在生成关卡…'
+)
+
 // markdown-it 体积较大（约 100KB），改为首次点击"AI 实时讲解"时动态加载
 // 必须用 ref：md 是异步就绪的，普通变量不会触发 computed 重算
 const md = shallowRef(null)
@@ -607,7 +620,7 @@ const generateLevel = async () => {
     }
     // 只有讲解"完整输出"时才带上：被中断或手动停止的讲解是半截内容，
     // 拿它去约束生成的关卡，反而会让题目跟着残缺的预告跑偏
-    if (streamStatus.value === 'done' && streamText.value) {
+    if (willFollowExplanation.value) {
       requestData.explanation = streamText.value
     }
     const levelData = await generateLevelAPI(requestData, { signal: generateController.signal })
