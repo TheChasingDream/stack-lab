@@ -68,7 +68,8 @@ public class LevelController {
         }
 
         String direction = generateLevelRequest.getDirection();
-        Level level = levelService.generateLevel(salary, direction);
+        // 讲解非空时关卡跟随讲解的场景，不再随机指定场景类别（用户已看到预告，必须兑现）
+        Level level = levelService.generateLevel(salary, direction, generateLevelRequest.getExplanation());
         return ResultUtils.success(level);
     }
 

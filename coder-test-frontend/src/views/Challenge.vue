@@ -603,6 +603,11 @@ const generateLevel = async () => {
       salary: userSalary,
       direction: selectedDirection.value
     }
+    // 只有讲解"完整输出"时才带上：被中断或手动停止的讲解是半截内容，
+    // 拿它去约束生成的关卡，反而会让题目跟着残缺的预告跑偏
+    if (streamStatus.value === 'done' && streamText.value) {
+      requestData.explanation = streamText.value
+    }
     const levelData = await generateLevelAPI(requestData, { signal: generateController.signal })
     currentLevel.value = levelData
     selectedOptions.value = []

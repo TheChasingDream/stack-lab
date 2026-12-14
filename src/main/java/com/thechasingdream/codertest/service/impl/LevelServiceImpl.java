@@ -66,6 +66,14 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
     private static final int RECENT_LEVEL_LIMIT = 10;
 
     /**
+     * 讲解文本的长度上限（字符）。
+     * <p>
+     * 讲解提示词要求 300-500 字，正常不会超。设上限是为了防止异常长文本
+     * 挤占生成关卡的上下文，导致选项质量下降。
+     */
+    private static final int MAX_EXPLANATION_LENGTH = 2000;
+
+    /**
      * 场景类别池：每次生成时随机指定一个，避免模型总是扎堆在同一场景
      * （历史数据里同一方向的 13 个关卡名完全相同）。
      */
@@ -87,16 +95,30 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
 
     @Override
     public Level generateLevel(Integer salary, String direction) {
+        return generateLevel(salary, direction, null);
+    }
+
+    @Override
+    public Level generateLevel(Integer salary, String direction, String explanation) {
         // 如果没有指定学习方向，默认为全栈开发
         if (direction == null || direction.trim().isEmpty()) {
             direction = LearningDirectionEnum.FULL_STACK.getValue();
         }
-        
-        log.info("开始生成关卡，用户薪资：{}，学习方向：{}", salary, direction);
-        
+
+        // 讲解过长或为空白时按"没看过讲解"处理，避免把无意义文本塞进提示词
+        String hint = (explanation == null || explanation.isBlank()) ? null : explanation.trim();
+        if (hint != null && hint.length() > MAX_EXPLANATION_LENGTH) {
+            log.warn("讲解长度 {} 超过上限 {}，截断后使用", hint.length(), MAX_EXPLANATION_LENGTH);
+            hint = hint.substring(0, MAX_EXPLANATION_LENGTH);
+        }
+
+        log.info("开始生成关卡，用户薪资：{}，学习方向：{}，是否跟随讲解：{}",
+                salary, direction, hint != null);
+
         try {
-            // 拼接用户消息：带上指定场景、近期关卡名，以及上一次未达标的原因
-            String scene = SCENE_CATEGORIES.get(RANDOM.nextInt(SCENE_CATEGORIES.size()));
+            // 有讲解时场景由讲解决定（用户已经看到预告，必须兑现）；
+            // 没有讲解时才从场景池随机指定，避免模型总是扎堆在同一场景
+            String scene = hint != null ? null : SCENE_CATEGORIES.get(RANDOM.nextInt(SCENE_CATEGORIES.size()));
             List<String> recentNames = listRecentLevelNames(direction);
 
             LevelGenerationResponse aiResponse = null;
@@ -104,7 +126,7 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
             String rejectReason = null;
 
             for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-                String userMessage = buildUserMessage(salary, direction, scene, recentNames, rejectReason);
+                String userMessage = buildUserMessage(salary, direction, scene, hint, recentNames, rejectReason);
                 LevelGenerationResponse candidate = levelGenerationAiService.generateLevel(userMessage);
                 lastCandidate = candidate;
 
@@ -157,7 +179,8 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
             }
             
             log.info("关卡生成成功，关卡ID：{}，关卡名称：{}，学习方向：{}，场景：{}，选项 {} 个（正确项 {} 个）",
-                    level.getId(), level.getLevelName(), direction, scene,
+                    level.getId(), level.getLevelName(), direction,
+                    scene != null ? scene : "跟随讲解",
                     aiResponse.getOptions().size(),
                     aiResponse.getOptions().stream().filter(o -> Boolean.TRUE.equals(o.getTrueAnswer())).count());
             return level;
@@ -173,14 +196,30 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
     }
     
     /**
-     * 拼接用户消息：带上指定场景、近期关卡名，以及上一次未达标的原因（让模型知道要改什么）。
+     * 拼接用户消息：带上指定场景或已展示的讲解、近期关卡名，以及上一次未达标的原因（让模型知道要改什么）。
+     *
+     * @param scene        本次指定的场景类别；跟随讲解时为 null
+     * @param explanation  用户已看过的讲解全文；没有讲解时为 null
      */
     private String buildUserMessage(Integer salary, String direction, String scene,
-                                    List<String> recentNames, String rejectReason) {
+                                    String explanation, List<String> recentNames, String rejectReason) {
         StringBuilder sb = new StringBuilder();
         sb.append("当前薪资：").append(salary).append("\n");
         sb.append("学习方向：").append(direction).append("\n");
-        sb.append("本次指定的场景类别：").append(scene).append("\n");
+
+        if (explanation != null) {
+            sb.append("""
+                    
+                    ## 用户已经看过的讲解（关卡必须与它一致）
+                    下面是用户生成关卡前看到的 AI 讲解，讲解里已经承诺了要考察的业务场景与技术约束。
+                    你生成的关卡必须与讲解中的场景、业务背景、技术栈约束保持一致，不得换成别的场景。
+                    讲解里提到的"不引入 XX""基于现有 XX 技术栈"这类约束，关卡描述里要体现出来。
+                    
+                    %s
+                    """.formatted(explanation));
+        } else if (scene != null) {
+            sb.append("本次指定的场景类别：").append(scene).append("\n");
+        }
 
         if (recentNames != null && !recentNames.isEmpty()) {
             sb.append("近期已生成过的关卡名称（不得重复或高度相似）：\n");
