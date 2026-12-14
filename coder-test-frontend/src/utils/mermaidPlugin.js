@@ -8,9 +8,98 @@
  *
  * 做法：先 parse 校验，非法就不渲染（mermaid 10.x 没有 suppressErrorRendering 配置，
  * 只有不调用 render 才能避免报错图），改为折叠展示原始代码。
+ *
+ * 渲染前会先跑 normalizeMermaid：把模型写错的左向箭头改写成合法的右向写法，
+ * 避免整张架构图因为一个箭头降级成代码块。
  */
 
 const FALLBACK_TITLE = '图表渲染失败，点击查看代码'
+
+/**
+ * 左向箭头 → 反转两端改写成右向。
+ *
+ * mermaid 的 flowchart 只支持"成对"的箭头（`<-->`、`<--o`、`<--x`、`o--o` 等），
+ * 单独的左向箭头 `<--` / `o--` / `x--` 一律解析失败。模型却经常写
+ * `O["Zipkin追踪中心"] <--|埋点数据| G` 来表达"数据流向 Zipkin"，
+ * 实测会让整张架构图降级成代码块（报告页已出现过）。
+ *
+ * 修法：交换箭头两端，把左向换成对应的右向——语义不变，语法合法。
+ *   A <--|标签| B   →   B -->|标签| A
+ *   A o-- B        →   B --o A
+ *
+ * 只处理 flowchart/graph；sequenceDiagram 的 `->>` / `-->>` 不含这些模式，天然不受影响。
+ * 每行只处理第一个左向箭头，一行多箭头的链式写法不常见，交给兜底。
+ */
+const LEFT_ARROW_TO_RIGHT = {
+  '<--': '-->',
+  'o--': '--o',
+  'x--': '--x'
+}
+
+/**
+ * 在一行里找出第一个"位于引号之外"的左向箭头。
+ *
+ * 必须跳过引号内的内容：节点文本是用户可控的，`A["a<--b"]` 里的 `<--`
+ * 只是普通字符，按朴素正则匹配会把节点从中间切开（实测会产出 `b"] --> B["乙"]` 这种坏行）。
+ *
+ * @returns {{ start: number, end: number, arrow: string } | null}
+ */
+function findLeftArrow(line) {
+  let inQuote = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      inQuote = !inQuote
+      continue
+    }
+    if (inQuote) continue
+
+    for (const arrow of Object.keys(LEFT_ARROW_TO_RIGHT)) {
+      if (!line.startsWith(arrow, i)) continue
+
+      // `<-->` / `<--o` / `<--x` / `o--o` / `x--x` 是 mermaid 支持的成对箭头，不能动
+      const next = line[i + arrow.length]
+      if (next === '>' || next === 'o' || next === 'x') continue
+
+      return { start: i, end: i + arrow.length, arrow }
+    }
+  }
+  return null
+}
+
+/**
+ * 把一行里的左向箭头反转成右向（交换两端）。
+ * 只处理第一个左向箭头；一行多箭头的链式写法不常见，交给兜底。
+ */
+function reverseLeftArrow(line) {
+  const hit = findLeftArrow(line)
+  if (!hit) return line
+
+  const left = line.slice(0, hit.start)
+  const rest = line.slice(hit.end)
+
+  // 箭头后可能紧跟一个标签 `|...|`，标签要留在箭头右侧
+  const labelMatch = rest.match(/^\s*(\|[^|]*\|)/)
+  const label = labelMatch ? labelMatch[1] : ''
+  const right = labelMatch ? rest.slice(labelMatch[0].length) : rest
+
+  const leftText = left.trim()
+  const rightText = right.trim()
+  if (!leftText || !rightText) return line
+
+  const indent = (line.match(/^\s*/) || [''])[0]
+  return `${indent}${rightText} ${LEFT_ARROW_TO_RIGHT[hit.arrow]}${label} ${leftText}`
+}
+
+export function normalizeMermaid(source) {
+  // 只在 flowchart / graph 里改写；其余类型原样返回
+  const firstLine = source.split('\n').find((l) => l.trim() && !l.trim().startsWith('%%'))
+  if (!firstLine || !/^\s*(flowchart|graph)\b/.test(firstLine)) {
+    return source
+  }
+
+  return source.split('\n').map(reverseLeftArrow).join('\n')
+}
 
 /**
  * Mermaid 主题：与站点沙黄/棕褐/金色令牌对齐。
@@ -122,12 +211,15 @@ export function mermaidPlugin() {
           pre.replaceWith(container)
           index += 1
 
+          // 规范化的结果要能过 parse 才采用；万一改写反而弄坏了，就退回原文走兜底
+          const normalized = normalizeMermaid(source)
+
           try {
             // 先校验：非法时直接抛错，不调用 render，避免 mermaid 画出报错图
-            await mermaid.parse(source)
+            await mermaid.parse(normalized)
             const { svg } = await mermaid.render(
               `bytemd-mermaid-${Date.now()}-${index}`,
-              source,
+              normalized,
               container
             )
             container.innerHTML = svg
