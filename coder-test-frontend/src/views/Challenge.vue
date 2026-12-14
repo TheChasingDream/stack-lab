@@ -232,7 +232,8 @@
           <div class="options-area">
             <h3>
               可选项（拖拽到右侧答题区）
-              <span class="area-count">剩余 {{ availableOptions.length }} 项</span>
+              <!-- 列表始终展示全部选项（已选项保留并打勾），所以这里说"共"而不是"剩余" -->
+              <span class="area-count">共 {{ availableOptions.length }} 项</span>
             </h3>
             <p class="area-hint">提示：正确选项约占全部选项的三成，选出所有你认为可行的方案即可。</p>
             <div class="options-grid">
@@ -558,7 +559,8 @@ const startStream = async () => {
 
 onUnmounted(stopStream)
 
-// 计算可用选项（排除已选择的）
+// 全部选项。已选项不从列表移除，而是留在原位并打勾（见模板里的 option-check），
+// 这样用户能随时取消选择，不必去右侧答案区找
 const availableOptions = computed(() => {
   if (!currentLevel.value?.options) return []
   
