@@ -12,6 +12,7 @@ import com.thechasingdream.codertest.model.enums.LearningDirectionEnum;
 import com.thechasingdream.codertest.model.enums.LevelPriorityEnum;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.ai.LevelGenerationAiService;
+import com.thechasingdream.codertest.service.ai.SceneCategoryPool;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,24 +74,6 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
      */
     private static final int MAX_EXPLANATION_LENGTH = 2000;
 
-    /**
-     * 场景类别池：每次生成时随机指定一个，避免模型总是扎堆在同一场景
-     * （历史数据里同一方向的 13 个关卡名完全相同）。
-     */
-    private static final List<String> SCENE_CATEGORIES = List.of(
-            "电商系统（订单、支付、库存、优惠券、退款）",
-            "社交平台（用户关系、内容推荐、消息、动态流）",
-            "企业管理系统（权限、工作流、审批、组织架构）",
-            "数据分析平台（报表、可视化、指标、看板）",
-            "物联网应用（设备管理、数据采集、告警）",
-            "金融系统（风控、交易、账务、对账）",
-            "教育平台（课程、考试、作业、直播）",
-            "医疗系统（病历、预约、排队、随访）",
-            "内容平台（文章、视频、评论、审核）",
-            "物流系统（仓储、配送、路径、签收）",
-            "在已有系统的基础上新增功能（给出既有系统与新增功能）"
-    );
-
     private static final ThreadLocalRandom RANDOM = ThreadLocalRandom.current();
 
     @Override
@@ -117,8 +100,8 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
 
         try {
             // 有讲解时场景由讲解决定（用户已经看到预告，必须兑现）；
-            // 没有讲解时才从场景池随机指定，避免模型总是扎堆在同一场景
-            String scene = hint != null ? null : SCENE_CATEGORIES.get(RANDOM.nextInt(SCENE_CATEGORIES.size()));
+            // 没有讲解时才随机指定场景，避免模型总是扎堆在同一场景
+            String scene = hint != null ? null : SceneCategoryPool.pick();
             List<String> recentNames = listRecentLevelNames(direction);
 
             LevelGenerationResponse aiResponse = null;

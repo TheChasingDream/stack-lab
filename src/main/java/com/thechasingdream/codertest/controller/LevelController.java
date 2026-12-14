@@ -12,6 +12,7 @@ import com.thechasingdream.codertest.service.AiRateLimiter;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.service.ai.LevelStreamingAiService;
+import com.thechasingdream.codertest.service.ai.SceneCategoryPool;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -82,7 +83,11 @@ public class LevelController {
         aiRateLimiter.check(user.getId());
         Integer s = salary != null ? salary : user.getSalary();
         String d = (direction == null || direction.isBlank()) ? "全栈开发" : direction;
-        String userMessage = "当前薪资：" + s + "，学习方向：" + d;
+        // 讲解也要指定场景：模型对"Java后端开发"的先验就是电商，
+        // 不约束的话连续多次讲解都设计电商场景，而讲解又决定关卡场景（见 generateLevel）
+        String scene = SceneCategoryPool.pick();
+        log.info("AI 讲解，用户：{}，薪资：{}，方向：{}，指定场景：{}", user.getId(), s, d, scene);
+        String userMessage = "当前薪资：" + s + "，学习方向：" + d + "\n本次指定的场景类别：" + scene;
         return levelStreamingAiService.stream(userMessage)
                 // 末尾补结束标记，前端才能区分"完整输出"与"连接被掐断"
                 .concatWith(Mono.just(STREAM_END))
