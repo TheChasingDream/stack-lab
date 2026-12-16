@@ -350,6 +350,13 @@ const fetchResultDetail = async () => {
     return
   }
 
+  // 刚提交完跳转过来时直接复用携带的结果，减少一次详情请求；直接访问/刷新时回退到接口获取
+  const passedResult = window.history.state?.result
+  if (passedResult && String(passedResult.id) === String(id)) {
+    resultData.value = passedResult
+    return
+  }
+
   loading.value = true
   try {
     const data = await getUserLevelDetail(id)

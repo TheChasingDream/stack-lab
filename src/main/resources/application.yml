@@ -56,6 +56,15 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+# 健康检查：仅暴露 health，且不返回内部详情
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
 # LangChain4j AI配置
 langchain4j:
   dashscope:

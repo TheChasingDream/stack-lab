@@ -24,7 +24,7 @@ langchain4j:
 
 - 敏感配置一律从环境变量读取：`API-KEY`（DashScope API Key，必填）、`DB_PASSWORD`（必填）、`DB_USERNAME`（缺省 `root`）。
 - 本地开发需要额外覆盖配置时，可创建 `application-local.yml`（已在 `.gitignore` 中忽略），或直接设置环境变量。
-- `log-responses: true` 时，`AiResponseLoggingListener` 会把 ChatModel 响应开头 500 字符、结尾 200 字符打印到日志，用于排查解析失败；确认稳定后可在生产配置中关闭。
+- `log-responses: true` 时，`AiResponseLoggingListener` 会把 ChatModel 响应开头 500 字符、结尾 200 字符打印到日志，用于排查解析失败；`application-prod.yml` 已将生产环境的 `log-responses` 固定为 `false`。
 - `QwenChatModel` 与 `QwenStreamingChatModel` 的 builder 没有 timeout 方法；`AiConfig.configureDashScopeHttpTimeouts()` 会在 Bean 初始化时把 `langchain4j.dashscope.timeout`（默认 60s）写入 DashScope SDK 的 `Constants.connectionConfigurations`，作为底层 OkHttpClient 的读取/写入超时，连接超时固定 10s，非流式与流式请求共用。
 - 流式模型在 `AiConfig` 中固定 `maxTokens(1000)`；异步请求超时为 `spring.mvc.async.request-timeout=300000`（5 分钟）。
 - 生产环境使用 `SPRING_PROFILES_ACTIVE=prod`（`application-prod.yml`）关闭 SQL 明文日志与 Knife4j/OpenAPI 文档。

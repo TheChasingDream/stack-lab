@@ -809,7 +809,8 @@ const submitAnswer = async () => {
     // 薪资以后端为准：后端已原子更新，刷新当前用户同步到界面
     await userStore.getCurrentUser()
     
-    router.push(`/result/${result.id}`)
+    // 把提交返回的完整结果带到结果页，避免结果页再请求一次详情
+    router.push({ path: `/result/${result.id}`, state: { result } })
   } catch (error) {
     if (isCanceledError(error)) {
       // 取消只是断开等待，后端可能已经完成评分并落库，需要明确告知

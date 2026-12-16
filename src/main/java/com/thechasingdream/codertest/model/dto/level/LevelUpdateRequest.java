@@ -1,6 +1,7 @@
 package com.thechasingdream.codertest.model.dto.level;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -20,6 +21,7 @@ public class LevelUpdateRequest implements Serializable {
     /**
      * 关卡名称
      */
+    @Size(max = 200, message = "关卡名称不能超过 200 个字符")
     private String levelName;
 
     /**

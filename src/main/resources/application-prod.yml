@@ -17,3 +17,8 @@ knife4j:
 springdoc:
   api-docs:
     enabled: false
+
+# 生产关闭 AI 原始响应日志，避免日志刷屏与模型输出落盘
+langchain4j:
+  dashscope:
+    log-responses: false

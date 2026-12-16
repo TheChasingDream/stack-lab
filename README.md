@@ -97,6 +97,8 @@ mvn spring-boot:run
 
 接口文档：`http://localhost:8123/api/doc.html`
 
+健康检查：`http://localhost:8123/api/actuator/health`（仅暴露 health，不返回内部详情）
+
 #### 已有数据库升级
 
 `database/create_tables.sql` 已包含最新表结构，新库无需执行迁移脚本。如果数据库是由旧版本初始化的，请按需执行尚未应用的迁移脚本（已有对应列/索引的跳过）：
