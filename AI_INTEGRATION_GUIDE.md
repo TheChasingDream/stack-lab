@@ -2,69 +2,58 @@
 
 ## 概述
 
-本项目已成功集成 LangChain4j 框架，实现了基于阿里云通义千问大模型的 AI 功能，包括：
+项目通过 LangChain4j 对接阿里云 DashScope（通义千问，默认 `qwen-plus`），共三处 AI 能力：
 
-1. **AI 生成关卡**：根据用户薪资动态生成程序员技术练兵场关卡
-2. **AI 生成结果报告**：根据用户答题情况生成详细的结果分析报告
+1. **AI 生成关卡**：按当前薪资、学习方向（以及指定场景或用户已看过的讲解）生成结构化关卡，包含需求描述与 36–44 个选项；代码校验后随机裁剪为 24–30 个选项（正确项约 30–40%），最多尝试 3 次。
+2. **AI 实时讲解**：SSE 流式输出 Markdown 讲解（300–500 字），末尾追加 `[[STREAM_END]]`，异常时输出 `[[STREAM_ERROR]]`。前端在讲解完整输出后，生成关卡时会带上 `explanation`，让关卡与讲解保持一致。
+3. **结果报告**：按用户作答生成评分、评语、薪资变化、投递建议、详细解析（含 Mermaid 图表）、面试题与学习建议，并通过 Tool Calling（`LearningResourceTool`）按学习方向获取学习资源。最多尝试 2 次；代码校验必填字段，并将分数夹取到 0–100、薪资变化夹取到 ±3000。
 
-## 已完成的功能
+## 配置
 
-### 1. AI 配置类 (`AiConfig.java`)
-- 配置阿里云通义千问大模型
-- 创建 AI 服务的 Bean 实例
-- 支持通过配置文件动态配置模型参数
+`src/main/resources/application.yml`：
 
-### 2. AI 服务接口
-- `LevelGenerationAiService`：关卡生成服务，使用简单的薪资参数
-- `ResultReportAiService`：结果报告生成服务，接收拼接好的用户消息
-- 使用 `@SystemMessage` 引入提示词文件，`@UserMessage` 接收业务层拼接的消息
-
-### 3. 服务实现类集成
-- `LevelServiceImpl`：集成关卡生成 AI 服务，包含降级处理
-- `UserLevelServiceImpl`：集成结果报告生成 AI 服务，包含降级处理
-
-### 4. 数据传输对象 (DTO)
-- `LevelGenerationResponse`：关卡生成响应
-- `ResultReportResponse`：结果报告响应
-- `LevelOption`：关卡选项
-
-## 配置说明
-
-### 1. 环境变量配置
-在 `application.yml` 中配置：
 ```yaml
 langchain4j:
   dashscope:
-    api-key: ${DASHSCOPE_API_KEY:your-api-key-here}
-    model-name: qwen-max
+    api-key: ${API-KEY}
+    model-name: qwen-plus
     temperature: 0.7
-    timeout: 60s
+    max-tokens: 8192
+    log-responses: true
 ```
 
-### 2. 本地开发配置
-在 `application-local.yml` 中直接配置 API Key：
-```yaml
-langchain4j:
-  dashscope:
-    api-key: your-actual-api-key
-    model-name: qwen-max
-    temperature: 0.7
-    timeout: 60s
-```
+- 敏感配置一律从环境变量读取：`API-KEY`（DashScope API Key，必填）、`DB_PASSWORD`（必填）、`DB_USERNAME`（缺省 `root`）。
+- 本地开发需要额外覆盖配置时，可创建 `application-local.yml`（已在 `.gitignore` 中忽略），或直接设置环境变量。
+- `log-responses: true` 时，`AiResponseLoggingListener` 会把 ChatModel 响应开头 500 字符、结尾 200 字符打印到日志，用于排查解析失败；确认稳定后可在生产配置中关闭。
+- 注意：`QwenChatModel` 与 `QwenStreamingChatModel` 的 builder 当前不提供 timeout 配置，`langchain4j.dashscope.timeout` 不生效。
+- 流式模型在 `AiConfig` 中固定 `maxTokens(1000)`；异步请求超时为 `spring.mvc.async.request-timeout=300000`（5 分钟）。
+- 生产环境使用 `SPRING_PROFILES_ACTIVE=prod`（`application-prod.yml`）关闭 SQL 明文日志与 Knife4j/OpenAPI 文档。
 
-## API 接口
+## AI 服务接口
 
-### 1. 生成关卡
+| Bean | 实现 | 用途 |
+| --- | --- | --- |
+| `LevelGenerationAiService` | `@SystemMessage("prompts/level-generation-system.txt")`，返回 `LevelGenerationResponse` | 生成关卡 |
+| `LevelStreamingAiService` | `@SystemMessage("prompts/level-streaming-system.txt")`，返回 `Flux<String>` | 流式讲解 |
+| `ResultReportAiService` | `@SystemMessage("prompts/result-report-system.txt")`，返回 `ResultReportResponse`，注册 `LearningResourceTool` | 生成结果报告 |
+
+## 业务接口
+
 ```http
 POST /api/level/generate
 Content-Type: application/json
 
 {
-  "salary": 10000
+  "direction": "Java后端开发",
+  "explanation": "可选，用户已看完的 AI 讲解全文"
 }
 ```
 
-### 2. 提交答案
+```http
+GET /api/level/generate/stream?direction=Java%E5%90%8E%E7%AB%AF%E5%BC%80%E5%8F%91
+Accept: text/event-stream
+```
+
 ```http
 POST /api/user-level/submit
 Content-Type: application/json
@@ -75,73 +64,48 @@ Content-Type: application/json
 }
 ```
 
+- 薪资由服务端从当前登录用户读取，接口不再接受客户端传入的 `salary`。
+- `direction` 必须是 `LearningDirectionEnum` 中定义的学习方向之一。
+- `userOptions` 必须是该关卡已有选项，重复项会被服务端去重；同一用户对同一关卡只允许提交一次。
+- 关卡查询接口返回 `LevelVO`，选项只含 `optionName`，不返回 `trueAnswer`。
+
 ## 提示词文件
 
-### 1. 关卡生成提示词 (`prompts/level-generation-system.txt`)
-定义了如何根据用户薪资生成合适难度的关卡，包括：
-- 关卡名称和描述
-- 技术选项（正确答案和干扰项）
-- 难度等级
-- 目标薪资范围
+- `prompts/level-generation-system.txt`：关卡生成（需求、选项与干扰项、难度、多样性、场景约束、品牌禁令、JSON 格式）。
+- `prompts/level-streaming-system.txt`：流式讲解（岗位职责、考察点、关卡预告，300–500 字）。
+- `prompts/result-report-system.txt`：结果报告（评分、薪资调整规则、Mermaid 语法约束、学习建议、面试题格式、品牌禁令、JSON 格式）。
 
-### 2. 结果报告提示词 (`prompts/result-report-system.txt`)
-定义了如何生成详细的结果分析报告，包括：
-- 评分和评价
-- 薪资调整建议
-- 公司投递建议
-- 标准答案解析
+## 错误处理与降级
 
-## 错误处理和降级机制
+### 关卡生成
 
-### 1. 关卡生成降级
-当 AI 服务不可用时，会生成一个默认的临时关卡，确保用户体验不中断。
+- 结构校验（选项/正确项/干扰项数量、关卡名与描述非空、与近期关卡名去重）不通过时重试，最多 3 次；仍不达标则采用最后一次结果。
+- 选项数量与正确项比例由代码随机裁剪保证，不依赖模型守规矩；难度非法时按薪资推算，`targetSalary` 缺失时用当前薪资兜底。
+- 最终仍失败（如无选项或保存数据库异常）时，返回**不落库**的临时关卡（`options` 为空数组），前端可重新生成。
 
-### 2. 结果报告降级
-当 AI 服务不可用时，会生成一个默认的结果报告，给出及格分数但不调整薪资。
+### 流式讲解
+
+- 流内异常转为 `[[STREAM_ERROR]]` 标记事件。
+- 前端超过 20 秒未收到新内容即判定中断，可点击“重新讲解”。
+
+### 结果报告
+
+- AI 解析失败、字段缺失或数值非法时自动重试 1 次；连续失败则返回业务错误，**不写入闯关记录、不调整薪资**。前端保留已选选项，可直接重新提交。
+- `score` 夹取到 0–100，`salaryChange` 夹取到 ±3000；`comment`、`reason`、`standardAnswer` 缺失视为生成失败。
+- 学习方向通过 `getLearningResources` 工具按方向返回官方文档与经典书籍清单。
 
 ## 测试
 
-### 1. 单元测试
-运行 `AiServiceTest` 来测试 AI 服务的基本功能：
+纯单元测试（不依赖 MySQL、Redis、API Key）：
+
 ```bash
-mvn test -Dtest=AiServiceTest
+mvn test -Dtest=LevelVOTest,UserLevelServiceImplTest
 ```
 
-### 2. 集成测试
-启动应用后，可以通过 Swagger UI 测试完整的 API 流程：
-- 访问：http://localhost:8123/api/doc.html
-
-## 注意事项
-
-1. **API Key 安全**：
-   - 生产环境请使用环境变量配置 API Key
-   - 不要将 API Key 提交到代码仓库
-
-2. **模型选择**：
-   - 当前使用 `qwen-plus` 模型平衡效果和成本
-   - 可根据需求调整为 `qwen-max`（更好效果）或 `qwen-turbo`（更低成本）
-
-3. **消息拼接**：
-   - `@UserMessage` 注解不支持多参数模板
-   - 在业务层使用 Java 模板字符串 (`String.format("""...""")`) 拼接复杂消息
-   - 这样可以更灵活地控制消息格式和内容
-
-4. **错误处理**：
-   - 所有 AI 调用都有降级机制
-   - 日志记录详细的错误信息便于调试
-
-5. **性能优化**：
-   - AI 调用可能较慢，建议在前端添加加载提示
-   - 考虑添加缓存机制减少重复调用
+其余 `@SpringBootTest` 测试需要本地 MySQL、Redis 与 `API-KEY` 环境变量；`AiServiceTest` 会真实调用 DashScope 接口（异常被记录为日志，不抛失败），仅在需要人工验证模型输出时运行。
 
 ## 依赖版本
 
 - LangChain4j: 1.4.0-beta10
 - Spring Boot: 3.5.5
 - Java: 21
-
-## 故障排除
-
-1. **编译错误**：确保使用 Java 21
-2. **API 调用失败**：检查 API Key 配置和网络连接
-3. **JSON 解析错误**：检查 AI 返回的 JSON 格式是否正确

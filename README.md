@@ -11,7 +11,7 @@ AI 扮演产品经理提出真实业务需求，你从数十个技术选项中�
 流程：
 
 1. 选择学习方向（12 个方向：前端、Java 后端、Python 后端、软件测试、AI 算法、网络运维、数据分析、移动端、DevOps、网络安全、游戏开发、全栈）
-2. AI 根据你的当前薪资与方向，生成一个贴近企业真实场景的业务需求，并给出 50–60 个技术选项（其中 30–40% 为正确选项）
+2. AI 根据你的当前薪资与方向，生成一个贴近企业真实场景的业务需求，并给出约 24–30 个技术选项（其中约 30–40% 为正确选项；模型先生成更多选项，再由程序随机裁剪）
 3. 你通过拖拽把认为可行的选项组合成方案
 4. AI 按**技术可行性、成本合理性、场景适配性、团队适用性**四条标准评分，调整你的模拟薪资
 5. 生成复盘报告：评分原因、选项对照（选对 / 漏选 / 选错）、详细解析（含 Mermaid 架构图与流程图）、按技术栈分组的面试题（附考察要点）、个性化学习建议
@@ -24,7 +24,7 @@ AI 扮演产品经理提出真实业务需求，你从数十个技术选项中�
 
 ### 拖拽式方案组合
 
-不同于纯文本选择题，平台采用拖拽交互，把多项技术组件或架构措施自由拖入方案区进行组合。选项区实时显示"剩余 N 项"与"已选 N 项"，并提示正确选项约占三成。
+不同于纯文本选择题，平台采用拖拽交互，把多项技术组件或架构措施自由拖入方案区进行组合。选项区实时显示"共 N 项"与"已选 N 项"，并提示正确选项约占三成。
 
 ### 薪资动态评估
 
@@ -95,6 +95,20 @@ mvn spring-boot:run
 ```
 
 接口文档：`http://localhost:8123/api/doc.html`
+
+#### 已有数据库升级
+
+`database/create_tables.sql` 已包含最新表结构，新库无需执行迁移脚本。如果数据库是由旧版本初始化的，请按需执行尚未应用的迁移脚本（已有对应列/索引的跳过）：
+
+```bash
+mysql -u root -p coder-test < database/add_avatar_column.sql
+mysql -u root -p coder-test < database/add_direction_column.sql
+mysql -u root -p coder-test < database/add_admin_features.sql
+mysql -u root -p coder-test < database/add_recommended_questions_column.sql
+mysql -u root -p coder-test < database/add_unique_user_level.sql
+```
+
+> `add_admin_features.sql` 会写入一个默认管理员账号，生产环境请修改其密码或删除该 INSERT 语句后再执行。
 
 ### 启动前端
 

@@ -3,7 +3,7 @@
 ## 开发环境启动
 
 ### 前提条件
-1. 确保已安装 Node.js 16 或更高版本
+1. 确保已安装 Node.js 18 或更高版本
 2. 确保后端服务已在 `http://localhost:8123` 运行
 
 ### Windows 用户
@@ -21,7 +21,7 @@ start.bat
 ### 手动启动
 1. 安装依赖：
 ```bash
-npm install
+npm ci
 ```
 
 2. 启动开发服务器：
@@ -116,11 +116,8 @@ server {
 </IfModule>
 ```
 
-### 3. 环境变量配置
-在生产环境中，可以创建 `.env.production` 文件配置环境变量：
-```
-VITE_API_BASE_URL=https://your-api-domain.com/api
-```
+### 3. 接口地址配置
+前端请求固定使用同源相对路径 `/api`（见 `src/utils/request.js`），不读取环境变量。生产环境由 Nginx 将 `/api` 反向代理到后端即可，上方 Nginx 配置模板已包含。
 
 ## Docker 部署
 
@@ -130,7 +127,7 @@ VITE_API_BASE_URL=https://your-api-domain.com/api
 FROM node:18-alpine as build-stage
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
 RUN npm run build
 
@@ -160,6 +157,11 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 流式讲解（SSE）需要关闭代理缓冲并放宽读超时
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 300s;
     }
 }
 ```
@@ -200,7 +202,7 @@ docker run -p 80:80 coder-test-frontend
 # 清除缓存
 npm cache clean --force
 
-# 删除 node_modules 重新安装
-rm -rf node_modules package-lock.json
-npm install
+# 删除 node_modules 后按锁文件重新安装（不要删除 package-lock.json）
+rm -rf node_modules
+npm ci
 ```

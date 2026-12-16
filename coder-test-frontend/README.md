@@ -1,135 +1,78 @@
-# 程序员技术练兵场 - 前端
+# 技术选型实验室 - 前端
 
-这是一个基于 Vue 3 的前端应用，为程序员提供技术挑战和薪资评估的平台。
-
-## 功能特性
-
-- 🚀 **AI 智能生成关卡**：根据用户薪资水平动态生成技术挑战
-- 📊 **薪资评估系统**：基于答题表现评估技术水平
-- 🎯 **拖拽答题**：支持拖拽操作的交互式答题体验
-- 📈 **历史记录**：完整的挑战历史和成长轨迹
-- 💼 **投递建议**：基于技术水平提供职位投递建议
-- 📱 **响应式设计**：支持多种设备访问
+基于 Vue 3 + Vite 的答题与复盘界面，配合根目录的 Spring Boot 后端使用。项目完整介绍见 [根目录 README](../README.md)。
 
 ## 技术栈
 
-- **Vue 3** - 渐进式 JavaScript 框架
-- **Vue Router** - 官方路由管理器
-- **Pinia** - 状态管理库
-- **Element Plus** - Vue 3 组件库
-- **Axios** - HTTP 客户端
-- **Vite** - 前端构建工具
+- Vue 3、Vue Router、Pinia
+- Element Plus、Axios
+- Vite、ByteMD、Mermaid
 
-## 项目结构
+## 环境要求
 
-```
-src/
-├── api/                # API 请求模块
-│   ├── user.js        # 用户相关接口
-│   ├── level.js       # 关卡相关接口
-│   └── userLevel.js   # 用户关卡相关接口
-├── components/         # 公共组件
-├── router/            # 路由配置
-├── stores/            # 状态管理
-│   └── user.js        # 用户状态
-├── utils/             # 工具函数
-│   └── request.js     # 请求封装
-├── views/             # 页面组件
-│   ├── Home.vue       # 首页
-│   ├── Login.vue      # 登录页
-│   ├── Register.vue   # 注册页
-│   ├── Challenge.vue  # 挑战页面
-│   ├── History.vue    # 历史记录
-│   └── Result.vue     # 结果详情
-├── App.vue            # 根组件
-└── main.js            # 应用入口
-```
+- Node.js >= 18
+- 后端运行在 `http://localhost:8123`
 
-## 开发环境要求
+## 本地开发
 
-- Node.js >= 16
-- npm 或 yarn
-
-## 安装和运行
-
-1. 安装依赖：
 ```bash
-npm install
-```
-
-2. 启动开发服务器：
-```bash
-npm run dev
-```
-
-3. 构建生产版本：
-```bash
-npm run build
-```
-
-4. 预览构建结果：
-```bash
+npm ci            # 严格按 package-lock.json 安装；修改依赖后用 npm install
+npm run dev       # http://localhost:3001，/api 代理到 http://localhost:8123
+npm run lint
+npm run format:check
+npm run build     # 产物输出到 dist/
 npm run preview
 ```
 
-## API 接口
+## 目录结构
 
-前端通过以下接口与后端交互：
+```
+src/
+├── api/            # 接口封装（user / level / userLevel / ranking / admin）
+├── assets/         # 图片资源
+├── components/     # 公共组件（导航栏、页脚、昵称弹窗）
+├── constants/      # 站点常量
+├── router/         # 路由与登录/管理员守卫
+├── stores/         # Pinia 用户状态
+├── utils/          # 请求封装、CJK 加粗、Mermaid 插件、面试题徽章插件
+├── views/          # 页面
+│   ├── Home.vue
+│   ├── Login.vue
+│   ├── Register.vue
+│   ├── Challenge.vue
+│   ├── History.vue
+│   ├── Result.vue
+│   └── Admin.vue
+├── App.vue
+└── main.js
+```
 
-### 用户接口
-- `POST /api/user/register` - 用户注册
-- `POST /api/user/login` - 用户登录
-- `POST /api/user/logout` - 用户注销
-- `GET /api/user/current` - 获取当前用户
+## 主要接口（baseURL `/api`）
 
-### 关卡接口
-- `POST /api/level/generate` - 生成关卡
-- `GET /api/level/{id}` - 获取关卡详情
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/user/register` | 注册 |
+| POST | `/user/login` | 登录 |
+| POST | `/user/logout` | 注销 |
+| GET | `/user/current` | 当前登录用户 |
+| POST | `/user/update-nickname` | 修改昵称 |
+| POST | `/level/generate` | 生成关卡（`direction`、可选 `explanation`；薪资取服务端当前用户） |
+| GET | `/level/generate/stream` | AI 实时讲解（SSE） |
+| GET | `/level/{id}` | 关卡详情（选项不含正确答案） |
+| GET | `/level/featured` | 精选关卡分页 |
+| POST | `/user-level/submit` | 提交答案并生成报告 |
+| GET | `/user-level/{id}` | 闯关详情 |
+| GET | `/user-level/history` | 闯关历史分页 |
+| GET | `/user-level/history/stats` | 闯关统计 |
+| GET | `/ranking/salary` | 薪资排行榜 |
+| POST | `/admin/level/*` | 管理员关卡管理 |
 
-### 用户关卡接口
-- `POST /api/user-level/submit` - 提交答案
-- `GET /api/user-level/{id}` - 获取闯关详情
-- `GET /api/user-level/history` - 获取闯关历史
+## 说明
 
-## 主要页面说明
-
-### 首页 (Home.vue)
-- 展示平台介绍和特色功能
-- 用户登录状态显示
-- 快速开始挑战入口
-
-### 挑战页面 (Challenge.vue)
-- AI 生成技术关卡
-- 拖拽式答题交互
-- 实时薪资显示
-- 关卡难度匹配
-
-### 历史记录 (History.vue)
-- 挑战历史列表
-- 统计数据展示
-- 快速查看结果详情
-
-### 结果页面 (Result.vue)
-- 详细的评分结果
-- 薪资变化展示
-- 技术解析和建议
-- 投递公司推荐
-
-## 开发注意事项
-
-1. **薪资数据处理**：所有薪资相关字段保持字符串格式，避免精度丢失
-2. **拖拽功能**：使用原生 HTML5 拖拽 API 实现
-3. **响应式设计**：确保在不同设备上的良好体验
-4. **错误处理**：统一的错误提示和处理机制
-5. **路由守卫**：需要登录的页面进行权限验证
-
-## 浏览器支持
-
-- Chrome >= 87
-- Firefox >= 78
-- Safari >= 14
-- Edge >= 88
+- 关卡选项接口不返回 `trueAnswer`，正确答案只在提交后的报告里出现。
+- 后端全局把 `Long` 类型（雪花 ID）序列化为字符串，避免浏览器数字精度丢失；薪资为普通数字。
+- 开发环境使用 Vite 代理 `/api`，生产环境由 Nginx 同源反向代理，详见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
 ## 许可证
 
-MIT License
+本项目未附加开源许可协议，详见根目录 [README](../README.md) 的「许可」一节。

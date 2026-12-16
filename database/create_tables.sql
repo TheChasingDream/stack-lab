@@ -1,4 +1,4 @@
--- 程序员技术练兵场数据库建表语句
+-- 技术选型实验室（stack-lab）数据库建表语句
 -- 数据库名：coder-test
 
 -- 创建数据库（如果不存在）
@@ -63,6 +63,7 @@ CREATE TABLE `user_level`
     `reason`         TEXT     DEFAULT NULL COMMENT '评分原因',
     `trueOptions`    TEXT     DEFAULT NULL COMMENT '正确选项（JSON格式存储）',
     `standardAnswer` TEXT     DEFAULT NULL COMMENT '标准答案解析',
+    `recommendedQuestions` TEXT DEFAULT NULL COMMENT '推荐面试题',
     `createTime`     DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updateTime`     DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     `isDelete`       TINYINT  DEFAULT 0 COMMENT '逻辑删除（0-未删除，1-已删除）',
