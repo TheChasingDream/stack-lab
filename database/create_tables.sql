@@ -70,5 +70,6 @@ CREATE TABLE `user_level`
     KEY              `idx_userId` (`userId`),
     KEY              `idx_levelId` (`levelId`),
     KEY              `idx_score` (`score`),
-    KEY              `idx_createTime` (`createTime`)
+    KEY              `idx_createTime` (`createTime`),
+    UNIQUE KEY `uk_userId_levelId` (`userId`, `levelId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户关卡表';

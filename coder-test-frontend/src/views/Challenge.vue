@@ -546,9 +546,8 @@ const startStream = async () => {
   streamLastDataTime = Date.now()
   startStreamTick()
 
-  const salary = user.value.salary || 5000
   const direction = selectedDirection.value || '全栈开发'
-  const url = `/api/level/generate/stream?salary=${salary}&direction=${encodeURIComponent(direction)}`
+  const url = `/api/level/generate/stream?direction=${encodeURIComponent(direction)}`
   streamEventSource = new EventSource(url)
   streamEventSource.onmessage = (event) => {
     const chunk = event.data
@@ -613,15 +612,12 @@ const generateLevel = async () => {
     return
   }
   
-  // 如果用户没有薪资信息，设置默认薪资为 5000
-  const userSalary = user.value.salary || 5000
-
   generating.value = true
   generateController = new AbortController()
 
   try {
-    const requestData = { 
-      salary: userSalary,
+    // 薪资由服务端按当前登录用户读取，前端不再传递
+    const requestData = {
       direction: selectedDirection.value
     }
     // 只有讲解"完整输出"时才带上：被中断或手动停止的讲解是半截内容，

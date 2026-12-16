@@ -83,6 +83,9 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
 
     @Override
     public Level generateLevel(Integer salary, String direction, String explanation) {
+        if (salary == null) {
+            salary = 10000;
+        }
         // 如果没有指定学习方向，默认为全栈开发
         if (direction == null || direction.trim().isEmpty()) {
             direction = LearningDirectionEnum.FULL_STACK.getValue();
@@ -147,11 +150,11 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
 
             // 将AI响应转换为Level实体
             Level level = new Level();
-            level.setLevelName(aiResponse.getLevelName());
+            level.setLevelName(capLength(aiResponse.getLevelName().trim(), 200));
             level.setLevelDesc(aiResponse.getLevelDesc());
             level.setOptions(JSONUtil.toJsonStr(aiResponse.getOptions())); // 将选项列表转换为JSON字符串
-            level.setDifficulty(aiResponse.getDifficulty());
-            level.setTargetSalary(aiResponse.getTargetSalary());
+            level.setDifficulty(normalizeDifficulty(aiResponse.getDifficulty(), salary));
+            level.setTargetSalary(aiResponse.getTargetSalary() != null ? aiResponse.getTargetSalary() : salary);
             level.setDirection(direction); // 设置学习方向
             level.setPriority(LevelPriorityEnum.NORMAL.getValue()); // 默认优先级为普通
             
@@ -230,6 +233,12 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
         String name = response.getLevelName();
         if (name == null || name.isBlank()) {
             return "关卡名称为空";
+        }
+        if (response.getLevelDesc() == null || response.getLevelDesc().isBlank()) {
+            return "关卡需求描述为空";
+        }
+        if (response.getDifficulty() == null || response.getDifficulty().isBlank()) {
+            return "难度等级为空";
         }
         if (recentNames != null && recentNames.stream().anyMatch(recent -> isSimilar(recent, name))) {
             return "关卡名称与近期关卡重复或高度相似：" + name;
@@ -373,6 +382,20 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
                 .map(Level::getLevelName)
                 .filter(StrUtil::isNotBlank)
                 .toList();
+    }
+
+    /**
+     * 难度只接受"简单/中等/困难"，模型回传其他值时按薪资本地推算，避免脏值落库
+     */
+    private String normalizeDifficulty(String difficulty, Integer salary) {
+        if ("简单".equals(difficulty) || "中等".equals(difficulty) || "困难".equals(difficulty)) {
+            return difficulty;
+        }
+        return getDifficultyBySalary(salary);
+    }
+
+    private String capLength(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
     }
 
     /**

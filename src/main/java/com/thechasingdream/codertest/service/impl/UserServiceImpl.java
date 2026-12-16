@@ -23,9 +23,12 @@ import java.util.stream.IntStream;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * 用户服务实现
@@ -67,6 +70,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (password.length() < 8 || checkPassword.length() < 8) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "用户密码过短");
         }
+        // BCrypt 只使用前 72 字节，超长部分会被静默忽略，这里直接拒绝
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "密码过长（最多 72 字节）");
+        }
         if (!password.equals(checkPassword)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "两次输入的密码不一致");
         }
@@ -90,7 +97,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setUserRole(UserRoleEnum.USER.getValue()); // 默认角色为普通用户
         user.setSalary(10000); // 默认薪资10000
 
-        boolean saveResult = this.save(user);
+        boolean saveResult;
+        try {
+            saveResult = this.save(user);
+        } catch (DuplicateKeyException e) {
+            // 并发注册同一用户名时，上面的查重在插入前不能保证原子，交给唯一索引兜底
+            throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "用户名已存在");
+        }
         if (!saveResult) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "注册失败，数据库错误");
         }

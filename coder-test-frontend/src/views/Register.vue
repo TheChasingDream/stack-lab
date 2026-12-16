@@ -133,7 +133,7 @@ const registerRules = {
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 20, message: '密码长度在 8 到 20 个字符', trigger: 'blur' }
+    { min: 8, max: 64, message: '密码长度在 8 到 64 个字符', trigger: 'blur' }
   ],
   checkPassword: [
     { required: true, message: '请确认密码', trigger: 'blur' },

@@ -43,6 +43,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
      */
     private static final int REPORT_MAX_ATTEMPTS = 2;
 
+    /** 单次薪资调整允许的最大绝对值（提示词上限 2000 × 最高薪资系数 1.5） */
+    private static final int MAX_ABS_SALARY_CHANGE = 3000;
+
     @Resource
     private LevelService levelService;
 
@@ -58,7 +61,6 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
     @Override
     public UserLevel submitAnswer(SubmitAnswerRequest submitAnswerRequest, String userId) {
         String levelId = submitAnswerRequest.getLevelId();
-        List<String> userOptions = submitAnswerRequest.getUserOptions();
 
         if (StrUtil.isBlank(levelId) || StrUtil.isBlank(userId)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "参数不能为空");
@@ -76,10 +78,44 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR.getCode(), "用户不存在");
         }
 
+        // 同一关卡只允许作答一次：报告页会展示全部正确选项，若允许重复提交，
+        // 用户可拿正确答案反复提交同一关卡，持续拉高薪资
+        long answeredCount = this.count(new QueryWrapper<UserLevel>()
+                .eq("userId", user.getId())
+                .eq("levelId", level.getId()));
+        if (answeredCount > 0) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "该关卡已完成作答，请生成新关卡");
+        }
+
+        // 解析关卡选项，并校验用户提交的选项全部属于本关卡（防止任意文本进入提示词）
+        List<LevelOption> levelOptions = parseLevelOptions(level.getOptions());
+        Set<String> allOptionNames = levelOptions.stream()
+                .map(LevelOption::getOptionName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<String> requestedOptions = submitAnswerRequest.getUserOptions();
+        if (requestedOptions == null || requestedOptions.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "作答选项不能为空");
+        }
+        for (String option : requestedOptions) {
+            if (StrUtil.isBlank(option)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "作答选项不能为空");
+            }
+            if (!allOptionNames.contains(option)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "作答选项不属于本关卡，请重新选择");
+            }
+        }
+        // 去重：防止重复选项虚增"已选数量"并污染报告统计
+        List<String> userOptions = requestedOptions.stream().distinct().toList();
+
         log.info("用户 {} 提交关卡 {} 的答案：{}", userId, levelId, userOptions);
-        
-        // 1. 解析关卡的正确答案
-        List<String> trueOptions = extractTrueOptions(level.getOptions());
+
+        // 1. 提取关卡的正确答案
+        List<String> trueOptions = levelOptions.stream()
+                .filter(option -> Boolean.TRUE.equals(option.getTrueAnswer()))
+                .map(LevelOption::getOptionName)
+                .filter(Objects::nonNull)
+                .toList();
 
         // 2. 先在代码里算好三组对照，再连同数量一起喂给模型。
         //    实测模型会自己数错：某次作答实际是"选对 10 项 / 选错 8 项"，
@@ -169,7 +205,8 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
         Exception lastError = null;
         for (int attempt = 1; attempt <= REPORT_MAX_ATTEMPTS; attempt++) {
             try {
-                return resultReportAiService.generateResultReport(userMessage);
+                ResultReportResponse response = resultReportAiService.generateResultReport(userMessage);
+                return normalizeReport(response);
             } catch (Exception e) {
                 lastError = e;
                 log.warn("AI 生成结果报告第 {}/{} 次失败，异常类型：{}，错误信息：{}",
@@ -189,6 +226,50 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
     }
 
     /**
+     * 校验并规范化 AI 报告：必填字段缺失视为本次生成失败（进入重试），
+     * 分数夹到 0-100，薪资变化夹到 ±{@value #MAX_ABS_SALARY_CHANGE}，
+     * 避免模型越界输出直接落库、修改用户薪资。
+     */
+    private ResultReportResponse normalizeReport(ResultReportResponse response) {
+        if (response == null) {
+            throw new IllegalArgumentException("报告为空");
+        }
+        if (response.getScore() == null) {
+            throw new IllegalArgumentException("报告缺少 score");
+        }
+        if (response.getSalaryChange() == null) {
+            throw new IllegalArgumentException("报告缺少 salaryChange");
+        }
+        if (StrUtil.isBlank(response.getComment())) {
+            throw new IllegalArgumentException("报告缺少 comment");
+        }
+        if (StrUtil.isBlank(response.getReason())) {
+            throw new IllegalArgumentException("报告缺少 reason");
+        }
+        if (StrUtil.isBlank(response.getStandardAnswer())) {
+            throw new IllegalArgumentException("报告缺少 standardAnswer");
+        }
+
+        int rawScore = response.getScore();
+        int rawSalaryChange = response.getSalaryChange();
+        int score = Math.max(0, Math.min(100, rawScore));
+        int salaryChange = Math.max(-MAX_ABS_SALARY_CHANGE, Math.min(MAX_ABS_SALARY_CHANGE, rawSalaryChange));
+        if (score != rawScore || salaryChange != rawSalaryChange) {
+            log.warn("AI 报告数值越界已夹取：score {}→{}，salaryChange {}→{}",
+                    rawScore, score, rawSalaryChange, salaryChange);
+        }
+        response.setScore(score);
+        response.setSalaryChange(salaryChange);
+        if (response.getSuggest() == null) {
+            response.setSuggest("");
+        }
+        if (response.getRecommendedQuestions() == null) {
+            response.setRecommendedQuestions("");
+        }
+        return response;
+    }
+
+    /**
      * 截断过长的异常信息，避免日志被单条撑爆
      */
     private String truncate(String text, int max) {
@@ -197,20 +278,23 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
         }
         return text.length() <= max ? text : text.substring(0, max) + "...(共 " + text.length() + " 字符)";
     }
-    
+
     /**
-     * 从关卡选项中提取正确答案
+     * 解析关卡选项；解析失败说明关卡数据损坏，直接报业务错误而不是按“全错”评分
      */
-    private List<String> extractTrueOptions(String optionsJson) {
+    private List<LevelOption> parseLevelOptions(String optionsJson) {
+        if (StrUtil.isBlank(optionsJson)) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "关卡数据异常，无法评分，请生成新关卡");
+        }
         try {
             List<LevelOption> options = JSONUtil.toList(optionsJson, LevelOption.class);
-            return options.stream()
-                    .filter(option -> Boolean.TRUE.equals(option.getTrueAnswer()))
-                    .map(LevelOption::getOptionName)
-                    .toList();
+            if (options == null || options.isEmpty()) {
+                throw new IllegalArgumentException("选项为空");
+            }
+            return options;
         } catch (Exception e) {
             log.error("解析关卡选项失败：{}", e.getMessage(), e);
-            return List.of();
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "关卡数据异常，无法评分，请生成新关卡");
         }
     }
     

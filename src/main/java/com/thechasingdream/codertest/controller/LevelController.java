@@ -2,11 +2,15 @@ package com.thechasingdream.codertest.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.thechasingdream.codertest.exception.BusinessException;
 import com.thechasingdream.codertest.model.dto.level.GenerateLevelRequest;
 import com.thechasingdream.codertest.model.entity.Level;
 import com.thechasingdream.codertest.model.entity.User;
+import com.thechasingdream.codertest.model.enums.LearningDirectionEnum;
 import com.thechasingdream.codertest.model.enums.LevelPriorityEnum;
 import com.thechasingdream.codertest.model.vo.BaseResponse;
+import com.thechasingdream.codertest.model.vo.ErrorCode;
+import com.thechasingdream.codertest.model.vo.LevelVO;
 import com.thechasingdream.codertest.model.vo.ResultUtils;
 import com.thechasingdream.codertest.service.AiRateLimiter;
 import com.thechasingdream.codertest.service.LevelService;
@@ -44,6 +48,9 @@ public class LevelController {
      */
     public static final String STREAM_ERROR = "[[STREAM_ERROR]]";
 
+    /** 用户薪资为空时的兜底值 */
+    private static final int DEFAULT_SALARY = 10000;
+
     @Resource
     private LevelService levelService;
 
@@ -58,31 +65,27 @@ public class LevelController {
 
     @PostMapping("/generate")
     @Operation(summary = "生成关卡")
-    public BaseResponse<Level> generateLevel(@RequestBody GenerateLevelRequest generateLevelRequest,
-                                             HttpServletRequest request) {
+    public BaseResponse<LevelVO> generateLevel(@RequestBody GenerateLevelRequest generateLevelRequest,
+                                               HttpServletRequest request) {
         User user = userService.getLoginUser(request);
+        String direction = normalizeDirection(generateLevelRequest.getDirection());
         aiRateLimiter.check(user.getId());
 
-        Integer salary = generateLevelRequest.getSalary();
-        if (salary == null) {
-            salary = user.getSalary();
-        }
-
-        String direction = generateLevelRequest.getDirection();
+        // 薪资以服务端用户记录为准，忽略客户端传入值，避免伪造高薪影响难度与提示词
+        Integer salary = user.getSalary() != null ? user.getSalary() : DEFAULT_SALARY;
         // 讲解非空时关卡跟随讲解的场景，不再随机指定场景类别（用户已看到预告，必须兑现）
         Level level = levelService.generateLevel(salary, direction, generateLevelRequest.getExplanation());
-        return ResultUtils.success(level);
+        return ResultUtils.success(LevelVO.from(level));
     }
 
     @GetMapping(value = "/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "AI 实时讲解（流式 SSE）")
-    public Flux<String> generateLevelStream(@RequestParam(required = false) Integer salary,
-                                            @RequestParam(required = false) String direction,
+    public Flux<String> generateLevelStream(@RequestParam(required = false) String direction,
                                             HttpServletRequest request) {
         User user = userService.getLoginUser(request);
+        String d = normalizeDirection(direction);
         aiRateLimiter.check(user.getId());
-        Integer s = salary != null ? salary : user.getSalary();
-        String d = (direction == null || direction.isBlank()) ? "全栈开发" : direction;
+        Integer s = user.getSalary() != null ? user.getSalary() : DEFAULT_SALARY;
         // 讲解也要指定场景：模型对"Java后端开发"的先验就是电商，
         // 不约束的话连续多次讲解都设计电商场景，而讲解又决定关卡场景（见 generateLevel）
         String scene = SceneCategoryPool.pick();
@@ -98,25 +101,42 @@ public class LevelController {
                 });
     }
 
+    /**
+     * 空白方向默认全栈开发；非空白必须是 LearningDirectionEnum 中的合法方向，
+     * 防止任意文本（含超长内容）进入提示词或落库为 level.direction。
+     */
+    private String normalizeDirection(String direction) {
+        if (direction == null || direction.isBlank()) {
+            return LearningDirectionEnum.FULL_STACK.getValue();
+        }
+        String trimmed = direction.trim();
+        if (LearningDirectionEnum.getEnumByValue(trimmed) == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "不支持的学习方向");
+        }
+        return trimmed;
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "获取关卡详情")
-    public BaseResponse<Level> getLevelById(@PathVariable String id) {
+    public BaseResponse<LevelVO> getLevelById(@PathVariable String id) {
         Level level = levelService.getById(id);
         if (level == null) {
             return ResultUtils.error(40400, "关卡不存在");
         }
-        return ResultUtils.success(level);
+        return ResultUtils.success(LevelVO.from(level));
     }
 
     @GetMapping("/featured")
     @Operation(summary = "分页获取精选关卡列表")
-    public BaseResponse<Page<Level>> getFeaturedLevels(@RequestParam(defaultValue = "1") long current,
-                                                       @RequestParam(defaultValue = "10") long pageSize) {
+    public BaseResponse<Page<LevelVO>> getFeaturedLevels(@RequestParam(defaultValue = "1") long current,
+                                                         @RequestParam(defaultValue = "10") long pageSize) {
         QueryWrapper<Level> queryWrapper = new QueryWrapper<>();
         queryWrapper.ge("priority", LevelPriorityEnum.FEATURED.getValue());
         queryWrapper.orderByDesc("priority", "createTime");
 
         Page<Level> levelPage = levelService.page(new Page<>(current, pageSize), queryWrapper);
-        return ResultUtils.success(levelPage);
+        Page<LevelVO> voPage = new Page<>(levelPage.getCurrent(), levelPage.getSize(), levelPage.getTotal());
+        voPage.setRecords(levelPage.getRecords().stream().map(LevelVO::from).toList());
+        return ResultUtils.success(voPage);
     }
 }

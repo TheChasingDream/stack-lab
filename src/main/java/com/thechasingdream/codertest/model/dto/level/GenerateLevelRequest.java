@@ -13,12 +13,7 @@ public class GenerateLevelRequest implements Serializable {
     private static final long serialVersionUID = 3191241716373120793L;
 
     /**
-     * 当前薪资（用于匹配难度）
-     */
-    private Integer salary;
-
-    /**
-     * 学习方向
+     * 学习方向（服务端会按 LearningDirectionEnum 校验）
      */
     private String direction;
 
