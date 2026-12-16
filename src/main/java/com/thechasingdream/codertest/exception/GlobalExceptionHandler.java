@@ -4,8 +4,11 @@ import com.thechasingdream.codertest.model.vo.BaseResponse;
 import com.thechasingdream.codertest.model.vo.ErrorCode;
 import com.thechasingdream.codertest.model.vo.ResultUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -40,12 +43,32 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 参数类型不匹配 / 请求方法不支持等，归为参数错误
+     * 参数类型不匹配 / 请求方法不支持 / 内容类型不支持等，归为参数错误
      */
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpRequestMethodNotSupportedException.class})
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class,
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeNotSupportedException.class})
     public BaseResponse<?> handleBadRequest(Exception e) {
         log.warn("请求不合法: {}", e.getMessage());
         return ResultUtils.error(ErrorCode.PARAMS_ERROR.getCode(), ErrorCode.PARAMS_ERROR.getMessage());
+    }
+
+    /**
+     * 请求体无法解析（非法 JSON、字段类型不匹配等），属于客户端参数错误
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public BaseResponse<?> handleUnreadableBody(HttpMessageNotReadableException e) {
+        log.warn("请求体解析失败: {}", e.getMessage());
+        return ResultUtils.error(ErrorCode.PARAMS_ERROR.getCode(), "请求体格式错误");
+    }
+
+    /**
+     * 缺少必需的请求参数
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public BaseResponse<?> handleMissingParam(MissingServletRequestParameterException e) {
+        log.warn("缺少请求参数: {}", e.getParameterName());
+        return ResultUtils.error(ErrorCode.PARAMS_ERROR.getCode(), "缺少请求参数: " + e.getParameterName());
     }
 
     /**

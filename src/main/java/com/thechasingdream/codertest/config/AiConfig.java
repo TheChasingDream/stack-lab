@@ -1,5 +1,7 @@
 package com.thechasingdream.codertest.config;
 
+import com.alibaba.dashscope.protocol.ConnectionConfigurations;
+import com.alibaba.dashscope.utils.Constants;
 import com.thechasingdream.codertest.service.ai.LearningResourceTool;
 import com.thechasingdream.codertest.service.ai.LevelGenerationAiService;
 import com.thechasingdream.codertest.service.ai.LevelStreamingAiService;
@@ -9,11 +11,13 @@ import dev.langchain4j.community.model.dashscope.QwenStreamingChatModel;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.service.AiServices;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -38,11 +42,32 @@ public class AiConfig {
     @Value("${langchain4j.dashscope.max-tokens:8192}")
     private Integer maxTokens;
 
+    /** 读取/写入超时（连接超时固定 10s） */
+    @Value("${langchain4j.dashscope.timeout:60s}")
+    private Duration timeout;
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+
     @Resource
     private LearningResourceTool learningResourceTool;
 
     @Resource
     private AiResponseLoggingListener aiResponseLoggingListener;
+
+    /**
+     * QwenChatModel / QwenStreamingChatModel 的 builder 都没有 timeout 方法，
+     * 但底层 DashScope SDK 的 OkHttpClient 在首次请求时读取 {@link Constants#connectionConfigurations}。
+     * 这里在 Bean 初始化阶段写入超时配置，避免模型无响应时请求线程无限阻塞；
+     * 超时后的异常由上层重试/降级逻辑处理。
+     */
+    @PostConstruct
+    public void configureDashScopeHttpTimeouts() {
+        ConnectionConfigurations config = ConnectionConfigurations.builder().build();
+        config.setConnectTimeout(CONNECT_TIMEOUT);
+        config.setReadTimeout(timeout);
+        config.setWriteTimeout(timeout);
+        Constants.connectionConfigurations = config;
+    }
 
     /**
      * 配置 ChatModel Bean
@@ -65,7 +90,7 @@ public class AiConfig {
     @Bean
     public StreamingChatModel streamingChatModel() {
         // 注意是 QwenStreamingChatModel，不是 QwenChatModel
-        // 该 builder 不支持 timeout，application.yml 里的 langchain4j.dashscope.timeout 对它不生效
+        // HTTP 超时由 configureDashScopeHttpTimeouts() 统一写入 DashScope SDK
         return QwenStreamingChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)

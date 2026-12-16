@@ -6,9 +6,11 @@ import com.thechasingdream.codertest.model.entity.User;
 import com.thechasingdream.codertest.model.entity.UserLevel;
 import com.thechasingdream.codertest.model.vo.BaseResponse;
 import com.thechasingdream.codertest.model.vo.ResultUtils;
+import com.thechasingdream.codertest.model.vo.UserLevelHistoryVO;
 import com.thechasingdream.codertest.service.AiRateLimiter;
 import com.thechasingdream.codertest.service.UserLevelService;
 import com.thechasingdream.codertest.service.UserService;
+import com.thechasingdream.codertest.utils.PageUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -48,11 +50,14 @@ public class UserLevelController {
 
     @GetMapping("/history")
     @Operation(summary = "分页获取闯关历史")
-    public BaseResponse<Page<UserLevel>> getUserLevelHistory(HttpServletRequest request,
-                                                             @RequestParam(defaultValue = "1") long current,
-                                                             @RequestParam(defaultValue = "10") long pageSize) {
+    public BaseResponse<Page<UserLevelHistoryVO>> getUserLevelHistory(HttpServletRequest request,
+                                                                      @RequestParam(defaultValue = "1") long current,
+                                                                      @RequestParam(defaultValue = "10") long pageSize) {
         User user = userService.getLoginUser(request);
-        Page<UserLevel> page = userLevelService.getUserLevelHistory(String.valueOf(user.getId()), current, pageSize);
+        long safeCurrent = PageUtils.normalizeCurrent(current);
+        long safePageSize = PageUtils.normalizePageSize(pageSize);
+        Page<UserLevelHistoryVO> page = userLevelService.getUserLevelHistory(
+                String.valueOf(user.getId()), safeCurrent, safePageSize);
         return ResultUtils.success(page);
     }
 

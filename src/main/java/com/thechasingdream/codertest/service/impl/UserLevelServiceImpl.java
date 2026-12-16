@@ -14,6 +14,7 @@ import com.thechasingdream.codertest.model.entity.Level;
 import com.thechasingdream.codertest.model.entity.User;
 import com.thechasingdream.codertest.model.entity.UserLevel;
 import com.thechasingdream.codertest.model.vo.ErrorCode;
+import com.thechasingdream.codertest.model.vo.UserLevelHistoryVO;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserLevelService;
 import com.thechasingdream.codertest.service.UserService;
@@ -299,31 +300,37 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
     }
     
     @Override
-    public Page<UserLevel> getUserLevelHistory(String userId, long current, long pageSize) {
+    public Page<UserLevelHistoryVO> getUserLevelHistory(String userId, long current, long pageSize) {
         if (StrUtil.isBlank(userId)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "用户ID不能为空");
         }
         QueryWrapper<UserLevel> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("userId", userId);
-        queryWrapper.orderByDesc("createTime");
+        // 列表只需要少量字段，不查 standardAnswer / recommendedQuestions 等大文本
+        queryWrapper.select("id", "levelId", "score", "salaryChange", "comment", "createTime")
+                .eq("userId", userId)
+                .orderByDesc("createTime");
         Page<UserLevel> page = this.page(new Page<>(current, pageSize), queryWrapper);
 
+        List<UserLevelHistoryVO> records = page.getRecords().stream()
+                .map(UserLevelHistoryVO::from)
+                .toList();
+
         // 回填关卡名称，供历史列表展示真实关卡名
-        List<UserLevel> records = page.getRecords();
-        if (!records.isEmpty()) {
-            Set<Long> levelIds = records.stream()
-                    .map(UserLevel::getLevelId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            if (!levelIds.isEmpty()) {
-                // levelName 可能为空，toMap 不接受 null value，需先过滤，避免 NPE
-                Map<Long, String> nameMap = levelService.listByIds(levelIds).stream()
-                        .filter(level -> level.getLevelName() != null)
-                        .collect(Collectors.toMap(Level::getId, Level::getLevelName, (a, b) -> a));
-                records.forEach(r -> r.setLevelName(nameMap.get(r.getLevelId())));
-            }
+        Set<Long> levelIds = records.stream()
+                .map(UserLevelHistoryVO::getLevelId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!levelIds.isEmpty()) {
+            // levelName 可能为空，toMap 不接受 null value，需先过滤，避免 NPE
+            Map<Long, String> nameMap = levelService.listByIds(levelIds).stream()
+                    .filter(level -> level.getLevelName() != null)
+                    .collect(Collectors.toMap(Level::getId, Level::getLevelName, (a, b) -> a));
+            records.forEach(r -> r.setLevelName(nameMap.get(r.getLevelId())));
         }
-        return page;
+
+        Page<UserLevelHistoryVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(records);
+        return voPage;
     }
 
     @Override

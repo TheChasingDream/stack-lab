@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.thechasingdream.codertest.model.dto.level.SubmitAnswerRequest;
 import com.thechasingdream.codertest.model.entity.UserLevel;
+import com.thechasingdream.codertest.model.vo.UserLevelHistoryVO;
 
 import java.util.Map;
 
@@ -29,7 +30,7 @@ public interface UserLevelService extends IService<UserLevel> {
      * @param pageSize 每页大小
      * @return 分页结果
      */
-    Page<UserLevel> getUserLevelHistory(String userId, long current, long pageSize);
+    Page<UserLevelHistoryVO> getUserLevelHistory(String userId, long current, long pageSize);
 
     /**
      * 获取用户闯关统计（总次数、平均分、薪资总变化）

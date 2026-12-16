@@ -418,7 +418,7 @@ const streaming = ref(false)
 const streamStatus = ref('idle')
 const streamCharCount = ref(0)
 const streamElapsed = ref(0)
-let streamEventSource = null
+let streamAbortController = null
 let streamStartTime = 0
 let streamLastDataTime = 0
 let streamTickTimer = null
@@ -498,13 +498,21 @@ const stopStream = (status) => {
     streamFlushTimer = null
   }
   flushStream()
-  if (streamEventSource) {
-    streamEventSource.close()
-    streamEventSource = null
-  }
+  const controller = streamAbortController
+  streamAbortController = null
+  controller?.abort()
   stopStreamTick()
   streaming.value = false
   if (status) streamStatus.value = status
+}
+
+// 请求失败但尚未开始输出时，统一提示（区分无内容与已输出部分）
+const warnStreamInterrupted = () => {
+  if (!streamText.value && !streamBuffer) {
+    ElMessage.warning('AI 讲解中断，请稍后重试')
+  } else {
+    ElMessage.warning('连接中断，讲解可能未输出完整，可点"重新讲解"重试')
+  }
 }
 
 const startStream = async () => {
@@ -546,31 +554,97 @@ const startStream = async () => {
   streamLastDataTime = Date.now()
   startStreamTick()
 
+  // 用 fetch 而非 EventSource：EventSource 读不到非 SSE 错误响应的正文，
+  // 未登录/限流/非法方向等流开始前的业务错误只能显示成笼统的"中断"
   const direction = selectedDirection.value || '全栈开发'
   const url = `/api/level/generate/stream?direction=${encodeURIComponent(direction)}`
-  streamEventSource = new EventSource(url)
-  streamEventSource.onmessage = (event) => {
-    const chunk = event.data
-    streamLastDataTime = Date.now()
-    if (chunk === STREAM_END_MARK) {
-      stopStream('done')
-      return
-    }
-    if (chunk === STREAM_ERROR_MARK) {
-      ElMessage.error('AI 讲解生成失败，请稍后重试')
+  const controller = new AbortController()
+  streamAbortController = controller
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'text/event-stream, application/json' },
+      credentials: 'same-origin',
+      signal: controller.signal
+    })
+    if (!streaming.value) return
+
+    const contentType = response.headers.get('content-type') || ''
+    if (!response.ok || !contentType.includes('text/event-stream')) {
+      // 流开始前抛出的业务错误走全局异常处理器，返回 { code, message }
+      let code = null
+      let message = 'AI 讲解生成失败，请稍后重试'
+      try {
+        const data = await response.json()
+        code = data?.code
+        if (data?.message) message = data.message
+      } catch {
+        // 非 JSON 响应（如网关错误）沿用默认文案
+      }
+      if (code === 40100 || response.status === 401) {
+        ElMessage.warning('登录已过期，请重新登录')
+        userStore.user = null
+        userStore.isLoggedIn = false
+        router.push('/login')
+      } else {
+        ElMessage.error(message)
+      }
       stopStream('error')
       return
     }
-    appendStream(chunk)
-  }
-  streamEventSource.onerror = () => {
-    // 服务端正常结束也会触发 onerror；是否完整以结束标记为准
-    if (streamStatus.value === 'done') return
-    if (!streamText.value && !streamBuffer) {
-      ElMessage.warning('AI 讲解中断，请稍后重试')
-    } else {
-      ElMessage.warning('连接中断，讲解可能未输出完整，可点"重新讲解"重试')
+    if (!response.body) {
+      throw new Error('响应体为空')
     }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+    let ended = false
+
+    while (!ended) {
+      const { value, done } = await reader.read()
+      if (!streaming.value) return
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      // SSE 事件以空行分隔；data 行可能有多行（如正文含换行）
+      let sep
+      while ((sep = buffer.match(/\r?\n\r?\n/))) {
+        const rawEvent = buffer.slice(0, sep.index)
+        buffer = buffer.slice(sep.index + sep[0].length)
+        const dataLines = rawEvent
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).replace(/^ /, ''))
+        if (dataLines.length === 0) continue
+        const chunk = dataLines.join('\n')
+        streamLastDataTime = Date.now()
+        if (chunk === STREAM_END_MARK) {
+          stopStream('done')
+          ended = true
+          break
+        }
+        if (chunk === STREAM_ERROR_MARK) {
+          ElMessage.error('AI 讲解生成失败，请稍后重试')
+          stopStream('error')
+          ended = true
+          break
+        }
+        appendStream(chunk)
+      }
+    }
+
+    // 流自然结束却未收到结束标记：视为连接被中途掐断
+    if (!ended && streaming.value) {
+      warnStreamInterrupted()
+      stopStream('error')
+    }
+  } catch (error) {
+    // 用户手动停止 / 组件卸载触发的 abort，不提示
+    if (error?.name === 'AbortError' || !streaming.value) return
+    console.error('AI 讲解流式请求失败:', error)
+    warnStreamInterrupted()
     stopStream('error')
   }
 }

@@ -17,6 +17,7 @@ import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.service.ai.LevelStreamingAiService;
 import com.thechasingdream.codertest.service.ai.SceneCategoryPool;
+import com.thechasingdream.codertest.utils.PageUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -134,7 +135,9 @@ public class LevelController {
         queryWrapper.ge("priority", LevelPriorityEnum.FEATURED.getValue());
         queryWrapper.orderByDesc("priority", "createTime");
 
-        Page<Level> levelPage = levelService.page(new Page<>(current, pageSize), queryWrapper);
+        long safeCurrent = PageUtils.normalizeCurrent(current);
+        long safePageSize = PageUtils.normalizePageSize(pageSize);
+        Page<Level> levelPage = levelService.page(new Page<>(safeCurrent, safePageSize), queryWrapper);
         Page<LevelVO> voPage = new Page<>(levelPage.getCurrent(), levelPage.getSize(), levelPage.getTotal());
         voPage.setRecords(levelPage.getRecords().stream().map(LevelVO::from).toList());
         return ResultUtils.success(voPage);

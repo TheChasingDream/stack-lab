@@ -25,7 +25,7 @@ langchain4j:
 - 敏感配置一律从环境变量读取：`API-KEY`（DashScope API Key，必填）、`DB_PASSWORD`（必填）、`DB_USERNAME`（缺省 `root`）。
 - 本地开发需要额外覆盖配置时，可创建 `application-local.yml`（已在 `.gitignore` 中忽略），或直接设置环境变量。
 - `log-responses: true` 时，`AiResponseLoggingListener` 会把 ChatModel 响应开头 500 字符、结尾 200 字符打印到日志，用于排查解析失败；确认稳定后可在生产配置中关闭。
-- 注意：`QwenChatModel` 与 `QwenStreamingChatModel` 的 builder 当前不提供 timeout 配置，`langchain4j.dashscope.timeout` 不生效。
+- `QwenChatModel` 与 `QwenStreamingChatModel` 的 builder 没有 timeout 方法；`AiConfig.configureDashScopeHttpTimeouts()` 会在 Bean 初始化时把 `langchain4j.dashscope.timeout`（默认 60s）写入 DashScope SDK 的 `Constants.connectionConfigurations`，作为底层 OkHttpClient 的读取/写入超时，连接超时固定 10s，非流式与流式请求共用。
 - 流式模型在 `AiConfig` 中固定 `maxTokens(1000)`；异步请求超时为 `spring.mvc.async.request-timeout=300000`（5 分钟）。
 - 生产环境使用 `SPRING_PROFILES_ACTIVE=prod`（`application-prod.yml`）关闭 SQL 明文日志与 Knife4j/OpenAPI 文档。
 
@@ -86,7 +86,8 @@ Content-Type: application/json
 ### 流式讲解
 
 - 流内异常转为 `[[STREAM_ERROR]]` 标记事件。
-- 前端超过 20 秒未收到新内容即判定中断，可点击“重新讲解”。
+- 流开始前抛出的错误（未登录、限流、非法方向）由全局异常处理器返回 JSON；前端使用 `fetch` 读取流，会展示真实的错误信息（40100 跳转登录）。
+- 前端超过 20 秒未收到新内容即判定中断，可点击“重新讲解”；流未收到 `[[STREAM_END]]` 就结束也按中断处理。
 
 ### 结果报告
 

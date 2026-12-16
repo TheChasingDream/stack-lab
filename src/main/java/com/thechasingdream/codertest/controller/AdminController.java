@@ -12,6 +12,7 @@ import com.thechasingdream.codertest.model.vo.BaseResponse;
 import com.thechasingdream.codertest.model.vo.ResultUtils;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserService;
+import com.thechasingdream.codertest.utils.PageUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -40,8 +41,8 @@ public class AdminController {
                                                 HttpServletRequest request) {
         userService.checkAdminAuth(request);
 
-        long current = queryRequest.getCurrent();
-        long size = queryRequest.getPageSize();
+        long current = PageUtils.normalizeCurrent(queryRequest.getCurrent());
+        long size = PageUtils.normalizePageSize(queryRequest.getPageSize());
 
         QueryWrapper<Level> queryWrapper = new QueryWrapper<>();
         if (StrUtil.isNotBlank(queryRequest.getLevelName())) {
