@@ -3,6 +3,7 @@ package com.thechasingdream.codertest.service.impl;
 import com.thechasingdream.codertest.mapper.UserLevelMapper;
 import com.thechasingdream.codertest.model.entity.UserLevel;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -12,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 验证 UserLevelResultSaver 的事务原子性：
  * 当"更新薪资"这一步失败时，前面插入的闯关记录必须被回滚。
+ * 集成测试：需要本地 MySQL、Redis 与 API-KEY 环境变量，默认不随 mvn test 运行。
  */
+@Tag("integration")
 @SpringBootTest
 @ActiveProfiles("local")
 class UserLevelResultSaverTest {

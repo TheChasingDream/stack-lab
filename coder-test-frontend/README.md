@@ -18,6 +18,7 @@
 ```bash
 npm ci            # 严格按 package-lock.json 安装；修改依赖后用 npm install
 npm run dev       # http://localhost:3001，/api 代理到 http://localhost:8123
+npm run test      # Vitest 单元测试
 npm run lint
 npm run format:check
 npm run build     # 产物输出到 dist/

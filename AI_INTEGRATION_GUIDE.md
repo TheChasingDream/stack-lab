@@ -105,13 +105,15 @@ X-CSRF-Token: <当前会话的 CSRF Token>
 
 ## 测试
 
-纯单元测试（不依赖 MySQL、Redis、API Key）：
+默认 `mvn test` 只运行不依赖 MySQL、Redis、API Key 的纯单元测试。标记 `@Tag("integration")` 的测试需要本地 MySQL、Redis 与 `API-KEY` 环境变量，通过 Maven profile 显式运行：
 
 ```bash
-mvn test -Dtest=LevelVOTest,UserLevelServiceImplTest
+mvn test -Pintegration
 ```
 
-其余 `@SpringBootTest` 测试需要本地 MySQL、Redis 与 `API-KEY` 环境变量；`AiServiceTest` 会真实调用 DashScope 接口（异常被记录为日志，不抛失败），仅在需要人工验证模型输出时运行。
+其中 `AiServiceTest` 会真实调用 DashScope 付费接口，默认 `@Disabled`，仅在手动移除禁用注解后运行。
+
+前端使用 Vitest：`npm run test`（在 `coder-test-frontend/` 下执行）。CI 配置见 `.github/workflows/ci.yml`。
 
 ## 依赖版本
 
