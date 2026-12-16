@@ -2,7 +2,7 @@
 
 AI 扮演产品经理提出真实业务需求，你从数十个技术选项中判断哪些可行——每次推演都会得到评分、薪资评估与一份带架构图的复盘报告。
 
-> 本项目基于 [liyupi/coder-test](https://github.com/liyupi/coder-test) 二次开发。
+> 本项目基于 [liyupi/coder-test](https://github.com/liyupi/coder-test) 二次开发。对外分发前请核对上游仓库的许可条款与署名义务。
 
 ## 项目介绍
 
@@ -144,4 +144,4 @@ npm run dev
 
 ## 许可
 
-本项目未附加开源许可协议。
+本项目未附加独立开源许可协议。由于基于 [liyupi/coder-test](https://github.com/liyupi/coder-test) 二次开发，分发前请先确认上游仓库的许可声明并履行其署名/许可义务。

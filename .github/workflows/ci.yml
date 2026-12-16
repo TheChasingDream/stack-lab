@@ -20,6 +20,46 @@ jobs:
           chmod +x mvnw
           ./mvnw -B test
 
+  backend-integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptest_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Init database schema
+        run: docker run --rm --network host -i mysql:8.0 mysql -h 127.0.0.1 -P 3306 -uroot -ptest_password < database/create_tables.sql
+      - name: Run backend integration tests
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: test_password
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test -Pintegration -DargLine="-DAPI-KEY=test-dummy-key"
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

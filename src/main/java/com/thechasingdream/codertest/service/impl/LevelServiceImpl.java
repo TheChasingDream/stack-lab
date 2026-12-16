@@ -11,6 +11,7 @@ import com.thechasingdream.codertest.model.dto.ai.LevelOption;
 import com.thechasingdream.codertest.model.entity.Level;
 import com.thechasingdream.codertest.model.enums.LearningDirectionEnum;
 import com.thechasingdream.codertest.model.enums.LevelPriorityEnum;
+import com.thechasingdream.codertest.model.vo.ErrorCode;
 import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.ai.LevelGenerationAiService;
@@ -181,11 +182,8 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
             throw e;
         } catch (Exception e) {
             log.error("AI生成关卡失败，用户薪资：{}，学习方向：{}，错误信息：{}", salary, direction, e.getMessage(), e);
-
-            // 降级处理：返回临时关卡，但【不落库】，避免污染 level 表
-            Level fallbackLevel = createFallbackLevel(salary, direction);
-            log.warn("AI 不可用，返回临时关卡（未入库）");
-            return fallbackLevel;
+            // 不再返回空选项的临时关卡：失败应让前端明确提示稍后重试
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 服务暂时不可用，请稍后重试");
         }
     }
     
@@ -406,21 +404,6 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
         return text.length() <= max ? text : text.substring(0, max);
     }
 
-    /**
-     * 创建降级关卡（当AI服务不可用时使用）
-     */
-    private Level createFallbackLevel(Integer salary, String direction) {
-        Level level = new Level();
-        level.setLevelName("系统维护中的临时关卡");
-        level.setLevelDesc("抱歉，AI服务暂时不可用，这是一个临时关卡。请稍后再试。");
-        level.setOptions("[]"); // 空选项
-        level.setDifficulty(getDifficultyBySalary(salary));
-        level.setTargetSalary(salary);
-        level.setDirection(direction); // 保持用户选择的学习方向
-        level.setPriority(LevelPriorityEnum.NORMAL.getValue()); // 默认优先级为普通
-        return level;
-    }
-    
     /**
      * 根据薪资确定难度等级
      */

@@ -56,7 +56,7 @@
             <el-button
               type="success"
               size="large"
-              :disabled="streaming"
+              :disabled="streaming || !selectedDirection"
               @click="startStream"
               style="margin-left: 12px;"
             >
@@ -93,6 +93,7 @@
                 <el-button
                   v-if="!streaming && streamText"
                   size="small"
+                  :disabled="!selectedDirection"
                   @click="startStream"
                 >
                   重新讲解
@@ -523,6 +524,10 @@ const startStream = async () => {
     router.push('/login')
     return
   }
+  if (!selectedDirection.value) {
+    ElMessage.warning('请先选择学习方向')
+    return
+  }
   stopStream()
   streamText.value = ''
   streamBuffer = ''
@@ -558,7 +563,7 @@ const startStream = async () => {
 
   // 用 fetch 而非 EventSource：EventSource 读不到非 SSE 错误响应的正文，
   // 未登录/限流/非法方向等流开始前的业务错误只能显示成笼统的"中断"
-  const direction = selectedDirection.value || '全栈开发'
+  const direction = selectedDirection.value
   const controller = new AbortController()
   streamAbortController = controller
 
@@ -695,13 +700,17 @@ const getDifficultyType = (difficulty) => {
 
 // 生成关卡
 const generateLevel = async () => {
-  
+
   if (!user.value) {
     ElMessage.error('用户未登录，请先登录')
     router.push('/login')
     return
   }
-  
+  if (!selectedDirection.value) {
+    ElMessage.warning('请先选择学习方向')
+    return
+  }
+
   generating.value = true
   generateController = new AbortController()
 
@@ -878,6 +887,19 @@ const formatTime = (time) => {
   if (!time) return ''
   return new Date(time).toLocaleDateString('zh-CN')
 }
+
+// 切换学习方向后旧方向的讲解不再适用：清空讲解，避免拿旧讲解约束新方向生成的关卡
+watch(selectedDirection, (newVal, oldVal) => {
+  if (!newVal || newVal === oldVal) return
+  if (!streaming.value && !streamText.value) return
+  stopStream('idle')
+  streamText.value = ''
+  streamBuffer = ''
+  streamCharCount.value = 0
+  streamElapsed.value = 0
+  streamStatus.value = 'idle'
+  if (oldVal) ElMessage.info('学习方向已切换，请重新生成讲解')
+})
 
 // 监听生成状态变化：维护"已等待 N 秒"读数
 watch(generating, (newVal) => {

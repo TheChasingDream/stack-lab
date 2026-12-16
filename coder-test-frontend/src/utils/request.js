@@ -64,6 +64,18 @@ request.interceptors.response.use(
       }
       return Promise.reject(new Error(data.message || '未登录'))
     }
+    // 40300：CSRF Token 失效（如其他标签页刷新了会话），刷新 Token 后自动重试一次
+    if (data.code === 40300 && !response.config._csrfRetried) {
+      response.config._csrfRetried = true
+      return import('../stores/user')
+        .then(({ useUserStore }) => useUserStore().refreshCsrfToken())
+        .then((token) => {
+          if (!token) {
+            return Promise.reject(new Error(data.message || 'CSRF 校验失败，请刷新页面后重试'))
+          }
+          return request(response.config)
+        })
+    }
     ElMessage.error(data.message || '请求失败')
     return Promise.reject(new Error(data.message || '请求失败'))
   },
