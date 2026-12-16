@@ -61,6 +61,11 @@ app:
   ai:
     daily-global-limit: ${AI_DAILY_GLOBAL_LIMIT:2000}
     daily-user-limit: ${AI_DAILY_USER_LIMIT:100}
+  # 每天清理超期未作答的普通关卡
+  level-cleanup:
+    enabled: ${LEVEL_CLEANUP_ENABLED:true}
+    retention-days: ${LEVEL_CLEANUP_RETENTION_DAYS:7}
+    cron: "${LEVEL_CLEANUP_CRON:0 30 3 * * ?}"
 # 健康检查：仅暴露 health，且不返回内部详情
 management:
   endpoints:

@@ -155,6 +155,8 @@ class UserLevelServiceImplTest {
         ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
         verify(resultReportAiService).generateResultReport(messageCaptor.capture());
         String userMessage = messageCaptor.getValue();
+        assertTrue(userMessage.contains("<<<DATA"), "关卡与作答数据应放在数据定界符内");
+        assertTrue(userMessage.contains("DATA>>>"));
         assertTrue(userMessage.contains("- 用户共选择 2 项"), "提示词统计应基于去重后的选项");
         assertTrue(userMessage.contains("选对 1 项"));
         assertTrue(userMessage.contains("选错 1 项"));

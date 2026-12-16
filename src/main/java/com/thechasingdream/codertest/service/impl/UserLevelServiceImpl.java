@@ -163,18 +163,20 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
         // 结果落到工具的兜底文案，报告里会出现好几行一模一样的"通用建议"
         String direction = StrUtil.isBlank(level.getDirection()) ? "全栈开发" : level.getDirection();
         String userMessage = String.format("""
+                <<<DATA
                 ### 关卡名称
                 %s
-                
+
                 ## 关卡的需求描述
                 %s
-                
+
                 ## 用户选择的选项
                 %s
-                
+
                 ### 本关卡的正确选项
                 %s
-                
+                DATA>>>
+
                 ### 作答统计（由程序精确统计，reason 字段引用数量时必须与此完全一致，不得自行清点）
                 - 用户共选择 %d 项
                 - 选对 %d 项：%s

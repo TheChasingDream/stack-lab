@@ -82,6 +82,9 @@ AI 扮演产品经理提出真实业务需求，你从数十个技术选项中�
 | `SESSION_COOKIE_SECURE` | 仅生产 profile：Session Cookie 是否只允许 HTTPS（缺省 `true`；临时纯 HTTP 部署可设 `false`） |
 | `AI_DAILY_GLOBAL_LIMIT` | 每日全局 LLM 调用上限，跨所有账号生效（缺省 `2000`） |
 | `AI_DAILY_USER_LIMIT` | 每日单用户 LLM 调用上限（缺省 `100`） |
+| `LEVEL_CLEANUP_ENABLED` | 是否启用每日清理超期未作答关卡（缺省 `true`） |
+| `LEVEL_CLEANUP_RETENTION_DAYS` | 未作答普通关卡保留天数（缺省 `7`，≤0 时不清理） |
+| `LEVEL_CLEANUP_CRON` | 清理任务 cron 表达式（缺省 `0 30 3 * * ?`） |
 
 ### 启动后端
 

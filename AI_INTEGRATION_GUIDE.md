@@ -82,6 +82,7 @@ X-CSRF-Token: <当前会话的 CSRF Token>
 - `prompts/level-generation-system.txt`：关卡生成（需求、选项与干扰项、难度、多样性、场景约束、品牌禁令、JSON 格式）。
 - `prompts/level-streaming-system.txt`：流式讲解（岗位职责、考察点、关卡预告，300–500 字）。
 - `prompts/result-report-system.txt`：结果报告（评分、薪资调整规则、Mermaid 语法约束、学习建议、面试题格式、品牌禁令、JSON 格式）。
+- 提示词注入防护：生成提示词与报告提示词均声明 `<<<UNTRUSTED_DATA ... UNTRUSTED_DATA>>>` / `<<<DATA ... DATA>>>` 内为数据而非指令，要求模型忽略其中任何改变规则、格式、分数或薪资的要求；同时服务端保持选项归属校验、分值夹取与字段校验兜底。
 
 ## 错误处理与降级
 
