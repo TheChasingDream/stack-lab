@@ -80,6 +80,8 @@ AI 扮演产品经理提出真实业务需求，你从数十个技术选项中�
 | `DB_PASSWORD` | MySQL 密码 |
 | `DB_USERNAME` | MySQL 用户名，缺省 `root` |
 | `SESSION_COOKIE_SECURE` | 仅生产 profile：Session Cookie 是否只允许 HTTPS（缺省 `true`；临时纯 HTTP 部署可设 `false`） |
+| `AI_DAILY_GLOBAL_LIMIT` | 每日全局 LLM 调用上限，跨所有账号生效（缺省 `2000`） |
+| `AI_DAILY_USER_LIMIT` | 每日单用户 LLM 调用上限（缺省 `100`） |
 
 ### 启动后端
 

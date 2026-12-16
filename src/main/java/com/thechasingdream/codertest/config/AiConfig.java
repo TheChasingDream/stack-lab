@@ -4,7 +4,6 @@ import com.alibaba.dashscope.protocol.ConnectionConfigurations;
 import com.alibaba.dashscope.utils.Constants;
 import com.thechasingdream.codertest.service.ai.LearningResourceTool;
 import com.thechasingdream.codertest.service.ai.LevelGenerationAiService;
-import com.thechasingdream.codertest.service.ai.LevelStreamingAiService;
 import com.thechasingdream.codertest.service.ai.ResultReportAiService;
 import dev.langchain4j.community.model.dashscope.QwenChatModel;
 import dev.langchain4j.community.model.dashscope.QwenStreamingChatModel;
@@ -97,16 +96,6 @@ public class AiConfig {
                 .temperature(temperature)
                 // 提示词要求 300~500 字，限制上限避免模型长篇大论拖慢流式输出
                 .maxTokens(1000)
-                .build();
-    }
-
-    /**
-     * 流式讲解 AI 服务
-     */
-    @Bean
-    public LevelStreamingAiService levelStreamingAiService(StreamingChatModel streamingChatModel) {
-        return AiServices.builder(LevelStreamingAiService.class)
-                .streamingChatModel(streamingChatModel)
                 .build();
     }
 

@@ -4,12 +4,14 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.thechasingdream.codertest.exception.BusinessException;
 import com.thechasingdream.codertest.mapper.LevelMapper;
 import com.thechasingdream.codertest.model.dto.ai.LevelGenerationResponse;
 import com.thechasingdream.codertest.model.dto.ai.LevelOption;
 import com.thechasingdream.codertest.model.entity.Level;
 import com.thechasingdream.codertest.model.enums.LearningDirectionEnum;
 import com.thechasingdream.codertest.model.enums.LevelPriorityEnum;
+import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.ai.LevelGenerationAiService;
 import com.thechasingdream.codertest.service.ai.SceneCategoryPool;
@@ -32,6 +34,9 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
 
     @Resource
     private LevelGenerationAiService levelGenerationAiService;
+
+    @Resource
+    private AiQuotaService aiQuotaService;
 
     /**
      * 生成关卡的最大尝试次数。
@@ -77,12 +82,7 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
     private static final ThreadLocalRandom RANDOM = ThreadLocalRandom.current();
 
     @Override
-    public Level generateLevel(Integer salary, String direction) {
-        return generateLevel(salary, direction, null);
-    }
-
-    @Override
-    public Level generateLevel(Integer salary, String direction, String explanation) {
+    public Level generateLevel(Long userId, Integer salary, String direction, String explanation) {
         if (salary == null) {
             salary = 10000;
         }
@@ -112,6 +112,8 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
             String rejectReason = null;
 
             for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                // 每次实际调用模型前占用一次当日额度（重试同样计数）
+                aiQuotaService.consume(userId);
                 String userMessage = buildUserMessage(salary, direction, scene, hint, recentNames, rejectReason);
                 LevelGenerationResponse candidate = levelGenerationAiService.generateLevel(userMessage);
                 lastCandidate = candidate;
@@ -171,6 +173,9 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
                     aiResponse.getOptions().stream().filter(o -> Boolean.TRUE.equals(o.getTrueAnswer())).count());
             return level;
             
+        } catch (BusinessException e) {
+            // 额度/参数等业务异常直接上抛，不能降级成看似成功的临时关卡
+            throw e;
         } catch (Exception e) {
             log.error("AI生成关卡失败，用户薪资：{}，学习方向：{}，错误信息：{}", salary, direction, e.getMessage(), e);
 

@@ -15,6 +15,7 @@ import com.thechasingdream.codertest.model.entity.User;
 import com.thechasingdream.codertest.model.entity.UserLevel;
 import com.thechasingdream.codertest.model.vo.ErrorCode;
 import com.thechasingdream.codertest.model.vo.UserLevelHistoryVO;
+import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserLevelService;
 import com.thechasingdream.codertest.service.UserService;
@@ -58,6 +59,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
 
     @Resource
     private UserLevelResultSaver userLevelResultSaver;
+
+    @Resource
+    private AiQuotaService aiQuotaService;
 
     @Override
     public UserLevel submitAnswer(SubmitAnswerRequest submitAnswerRequest, String userId) {
@@ -168,11 +172,12 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
                 user.getSalary()
             );
 
-        ResultReportResponse aiResponse = generateReportWithRetry(userMessage);
+        Long userIdLong = Long.valueOf(userId);
+        ResultReportResponse aiResponse = generateReportWithRetry(userMessage, userIdLong);
 
         // 3. 将AI响应转换为UserLevel实体
         UserLevel userLevel = new UserLevel();
-        userLevel.setUserId(Long.valueOf(userId));
+        userLevel.setUserId(userIdLong);
         userLevel.setLevelId(Long.valueOf(levelId));
         userLevel.setUserOptions(JSONUtil.toJsonStr(userOptions));
         userLevel.setScore(aiResponse.getScore());
@@ -202,12 +207,17 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
      * 历史里还会留下一条看起来像正常作答的"系统维护中"。现在改为直接失败，
      * 前端在提交失败时会保留已选选项，用户可以再次提交。
      */
-    private ResultReportResponse generateReportWithRetry(String userMessage) {
+    private ResultReportResponse generateReportWithRetry(String userMessage, Long userId) {
         Exception lastError = null;
         for (int attempt = 1; attempt <= REPORT_MAX_ATTEMPTS; attempt++) {
             try {
+                // 每次实际调用模型前占用一次当日额度（重试同样计数）
+                aiQuotaService.consume(userId);
                 ResultReportResponse response = resultReportAiService.generateResultReport(userMessage);
                 return normalizeReport(response);
+            } catch (BusinessException e) {
+                // 额度等业务异常不重试，直接上抛
+                throw e;
             } catch (Exception e) {
                 lastError = e;
                 log.warn("AI 生成结果报告第 {}/{} 次失败，异常类型：{}，错误信息：{}",

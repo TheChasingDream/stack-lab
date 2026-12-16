@@ -7,6 +7,8 @@ import com.thechasingdream.codertest.model.dto.level.SubmitAnswerRequest;
 import com.thechasingdream.codertest.model.entity.Level;
 import com.thechasingdream.codertest.model.entity.User;
 import com.thechasingdream.codertest.model.entity.UserLevel;
+import com.thechasingdream.codertest.model.vo.ErrorCode;
+import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.service.ai.ResultReportAiService;
@@ -26,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,6 +53,9 @@ class UserLevelServiceImplTest {
     private UserLevelResultSaver userLevelResultSaver;
 
     @Mock
+    private AiQuotaService aiQuotaService;
+
+    @Mock
     private UserLevelMapper userLevelMapper;
 
     private UserLevelServiceImpl service;
@@ -61,6 +67,7 @@ class UserLevelServiceImplTest {
         ReflectionTestUtils.setField(service, "userService", userService);
         ReflectionTestUtils.setField(service, "resultReportAiService", resultReportAiService);
         ReflectionTestUtils.setField(service, "userLevelResultSaver", userLevelResultSaver);
+        ReflectionTestUtils.setField(service, "aiQuotaService", aiQuotaService);
         ReflectionTestUtils.setField(service, "baseMapper", userLevelMapper);
 
         when(levelService.getById("100")).thenReturn(buildLevel());
@@ -76,6 +83,22 @@ class UserLevelServiceImplTest {
                 () -> service.submitAnswer(request, "1"));
 
         assertTrue(ex.getMessage().contains("不属于本关卡"), ex.getMessage());
+        verifyNoInteractions(resultReportAiService);
+        verifyNoInteractions(userLevelResultSaver);
+        verifyNoInteractions(aiQuotaService);
+    }
+
+    @Test
+    void propagatesQuotaExhaustedWithoutCallingAi() {
+        doThrow(new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "今日个人 AI 调用额度已用完，请明天再试"))
+                .when(aiQuotaService).consume(1L);
+        SubmitAnswerRequest request = buildRequest(List.of("A"));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.submitAnswer(request, "1"));
+
+        assertEquals(ErrorCode.TOO_MANY_REQUESTS.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("额度已用完"), ex.getMessage());
         verifyNoInteractions(resultReportAiService);
         verifyNoInteractions(userLevelResultSaver);
     }
@@ -116,6 +139,7 @@ class UserLevelServiceImplTest {
         ArgumentCaptor<UserLevel> saverCaptor = ArgumentCaptor.forClass(UserLevel.class);
         verify(userLevelResultSaver).saveResultAndAdjustSalary(saverCaptor.capture(), eq("1"), eq(3000));
         assertEquals(100, saverCaptor.getValue().getScore());
+        verify(aiQuotaService).consume(1L);
     }
 
     private SubmitAnswerRequest buildRequest(List<String> options) {

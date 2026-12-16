@@ -56,6 +56,11 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+# AI 每日调用额度：按实际模型调用次数计数（含重试），多账号同样受全局额度约束
+app:
+  ai:
+    daily-global-limit: ${AI_DAILY_GLOBAL_LIMIT:2000}
+    daily-user-limit: ${AI_DAILY_USER_LIMIT:100}
 # 健康检查：仅暴露 health，且不返回内部详情
 management:
   endpoints:

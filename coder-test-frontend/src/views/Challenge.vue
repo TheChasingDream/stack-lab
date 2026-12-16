@@ -406,9 +406,10 @@ let generateTimer = null
 let submitTimer = null
 
 // ===== AI 实时讲解（流式 SSE）=====
-// 后端在流末尾补 [[STREAM_END]]，异常时发 [[STREAM_ERROR]]；
-// 有了终止标记，前端才能区分"完整输出"和"连接被中途掐断"。
+// 后端在流末尾补终止标记：[[STREAM_END]] 完整输出，[[STREAM_INCOMPLETE]] 达到长度上限被截断，
+// [[STREAM_ERROR]] 生成失败；有了终止标记，前端才能区分"完整输出"和"连接被中途掐断"。
 const STREAM_END_MARK = '[[STREAM_END]]'
+const STREAM_INCOMPLETE_MARK = '[[STREAM_INCOMPLETE]]'
 const STREAM_ERROR_MARK = '[[STREAM_ERROR]]'
 // 空闲超时：超过该时长没有新分片，判定为中断（默认 20s）
 const STREAM_IDLE_TIMEOUT = 20000
@@ -631,6 +632,12 @@ const startStream = async () => {
         streamLastDataTime = Date.now()
         if (chunk === STREAM_END_MARK) {
           stopStream('done')
+          ended = true
+          break
+        }
+        if (chunk === STREAM_INCOMPLETE_MARK) {
+          ElMessage.warning('AI 讲解达到长度上限，输出可能不完整，可点"重新讲解"重试')
+          stopStream('error')
           ended = true
           break
         }
