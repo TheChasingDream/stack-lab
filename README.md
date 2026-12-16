@@ -79,6 +79,7 @@ AI 扮演产品经理提出真实业务需求，你从数十个技术选项中�
 | `API-KEY` | 阿里云 DashScope（通义千问）API Key |
 | `DB_PASSWORD` | MySQL 密码 |
 | `DB_USERNAME` | MySQL 用户名，缺省 `root` |
+| `SESSION_COOKIE_SECURE` | 仅生产 profile：Session Cookie 是否只允许 HTTPS（缺省 `true`；临时纯 HTTP 部署可设 `false`） |
 
 ### 启动后端
 
@@ -108,7 +109,7 @@ mysql -u root -p coder-test < database/add_recommended_questions_column.sql
 mysql -u root -p coder-test < database/add_unique_user_level.sql
 ```
 
-> `add_admin_features.sql` 会写入一个默认管理员账号，生产环境请修改其密码或删除该 INSERT 语句后再执行。
+> 管理员不随脚本预置：先正常注册账号，再手动执行 `UPDATE \`user\` SET \`userRole\` = 'admin' WHERE \`username\` = '你的用户名';` 授权。
 
 ### 启动前端
 

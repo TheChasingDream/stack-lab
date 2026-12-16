@@ -21,6 +21,7 @@ import com.thechasingdream.codertest.utils.AvatarUtils;
 import java.util.List;
 import java.util.stream.IntStream;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DuplicateKeyException;
@@ -131,9 +132,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "修改昵称失败");
         }
 
-        // 刷新 Session 里的用户副本，避免本会话读到旧昵称
+        // 会话只存 userId，这里更新内存对象用于返回最新昵称
         loginUser.setNickname(nickname);
-        request.getSession().setAttribute(USER_LOGIN_STATE, loginUser.getId());
 
         return getLoginUserVO(loginUser);
     }
@@ -177,14 +177,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "用户不存在或密码错误");
         }
 
-        // 记录登录态：Session 只存 userId
-        request.getSession().setAttribute(USER_LOGIN_STATE, user.getId());
+        // 防会话固定：登录成功后丢弃旧会话并重新创建（获得新的 Session ID），再写入登录态
+        HttpSession oldSession = request.getSession(false);
+        if (oldSession != null) {
+            oldSession.invalidate();
+        }
+        request.getSession(true).setAttribute(USER_LOGIN_STATE, user.getId());
         return this.getLoginUserVO(user);
     }
 
     @Override
     public User getLoginUser(HttpServletRequest request) {
-        Object loginState = request.getSession().getAttribute(USER_LOGIN_STATE);
+        // getSession(false)：未登录请求不创建空会话
+        HttpSession session = request.getSession(false);
+        Object loginState = session == null ? null : session.getAttribute(USER_LOGIN_STATE);
         if (loginState == null) {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR.getCode(), "未登录");
         }
@@ -228,11 +234,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public boolean userLogout(HttpServletRequest request) {
-        if (request.getSession().getAttribute(USER_LOGIN_STATE) == null) {
+        HttpSession session = request.getSession(false);
+        if (session == null || session.getAttribute(USER_LOGIN_STATE) == null) {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR.getCode(), "未登录");
         }
-        // 移除登录态
-        request.getSession().removeAttribute(USER_LOGIN_STATE);
+        // 销毁整个会话，而不是仅移除登录属性
+        session.invalidate();
         return true;
     }
 

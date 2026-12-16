@@ -33,6 +33,10 @@ npm run dev
 
 ## 生产环境部署
 
+### 0. 安全前提
+- 生产环境（`SPRING_PROFILES_ACTIVE=prod`）默认设置会话 Cookie `Secure`（仅 HTTPS 发送）；请为站点配置 HTTPS。临时纯 HTTP 部署可设置环境变量 `SESSION_COOKIE_SECURE=false`。
+- 登录/注册限流按 `X-Real-IP` 识别客户端 IP；Nginx 模板中的 `proxy_set_header X-Real-IP $remote_addr;` 会覆盖该请求头，后端不应绕过 Nginx 直接暴露到公网。
+
 ### 1. 构建项目
 ```bash
 npm run build

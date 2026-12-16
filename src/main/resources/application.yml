@@ -31,6 +31,12 @@ server:
   port: 8123
   servlet:
     context-path: /api
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        # 生产环境（application-prod.yml）默认要求 HTTPS，see secure 配置
+        secure: false
 mybatis-plus:
   configuration:
     # MyBatis
