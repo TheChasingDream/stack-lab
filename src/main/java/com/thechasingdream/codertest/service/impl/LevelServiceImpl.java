@@ -38,6 +38,9 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
     @Resource
     private AiQuotaService aiQuotaService;
 
+    @Resource
+    private SceneCategoryPool sceneCategoryPool;
+
     /**
      * 生成关卡的最大尝试次数。
      * <p>
@@ -104,7 +107,7 @@ public class LevelServiceImpl extends ServiceImpl<LevelMapper, Level> implements
         try {
             // 有讲解时场景由讲解决定（用户已经看到预告，必须兑现）；
             // 没有讲解时才随机指定场景，避免模型总是扎堆在同一场景
-            String scene = hint != null ? null : SceneCategoryPool.pick();
+            String scene = hint != null ? null : sceneCategoryPool.pick();
             List<String> recentNames = listRecentLevelNames(direction);
 
             LevelGenerationResponse aiResponse = null;

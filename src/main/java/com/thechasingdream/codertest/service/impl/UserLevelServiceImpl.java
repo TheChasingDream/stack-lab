@@ -17,6 +17,7 @@ import com.thechasingdream.codertest.model.vo.ErrorCode;
 import com.thechasingdream.codertest.model.vo.UserLevelHistoryVO;
 import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
+import com.thechasingdream.codertest.service.RedisLock;
 import com.thechasingdream.codertest.service.UserLevelService;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.service.ai.ResultReportAiService;
@@ -24,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -48,6 +50,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
     /** 单次薪资调整允许的最大绝对值（提示词上限 2000 × 最高薪资系数 1.5） */
     private static final int MAX_ABS_SALARY_CHANGE = 3000;
 
+    /** 提交互斥锁有效期：覆盖 AI 两次尝试（每次读超时 60s）+ 重试间隔 */
+    private static final Duration SUBMIT_LOCK_TTL = Duration.ofSeconds(180);
+
     @Resource
     private LevelService levelService;
 
@@ -62,6 +67,9 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
 
     @Resource
     private AiQuotaService aiQuotaService;
+
+    @Resource
+    private RedisLock redisLock;
 
     @Override
     public UserLevel submitAnswer(SubmitAnswerRequest submitAnswerRequest, String userId) {
@@ -83,6 +91,25 @@ public class UserLevelServiceImpl extends ServiceImpl<UserLevelMapper, UserLevel
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR.getCode(), "用户不存在");
         }
 
+        // 同一用户同一关卡提交互斥：避免并发请求同时通过查重、重复调用 AI 与扣减额度
+        // （数据库唯一索引 uk_userId_levelId 仍在落库阶段兜底）
+        String lockKey = "lock:submit:" + user.getId() + ":" + level.getId();
+        String lockToken = redisLock.tryLock(lockKey, SUBMIT_LOCK_TTL);
+        if (lockToken == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "该关卡正在评分中，请勿重复提交");
+        }
+        try {
+            return submitAnswerLocked(levelId, submitAnswerRequest, userId, level, user);
+        } finally {
+            redisLock.unlock(lockKey, lockToken);
+        }
+    }
+
+    private UserLevel submitAnswerLocked(String levelId,
+                                         SubmitAnswerRequest submitAnswerRequest,
+                                         String userId,
+                                         Level level,
+                                         User user) {
         // 同一关卡只允许作答一次：报告页会展示全部正确选项，若允许重复提交，
         // 用户可拿正确答案反复提交同一关卡，持续拉高薪资
         long answeredCount = this.count(new QueryWrapper<UserLevel>()

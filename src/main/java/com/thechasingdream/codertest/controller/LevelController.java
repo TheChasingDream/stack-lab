@@ -57,6 +57,9 @@ public class LevelController {
     @Resource
     private LevelStreamingAiService levelStreamingAiService;
 
+    @Resource
+    private SceneCategoryPool sceneCategoryPool;
+
     @PostMapping("/generate")
     @Operation(summary = "生成关卡")
     public BaseResponse<LevelVO> generateLevel(@RequestBody GenerateLevelRequest generateLevelRequest,
@@ -83,7 +86,7 @@ public class LevelController {
         Integer s = user.getSalary() != null ? user.getSalary() : DEFAULT_SALARY;
         // 讲解也要指定场景：模型对"Java后端开发"的先验就是电商，
         // 不约束的话连续多次讲解都设计电商场景，而讲解又决定关卡场景（见 generateLevel）
-        String scene = SceneCategoryPool.pick();
+        String scene = sceneCategoryPool.pick();
         log.info("AI 讲解，用户：{}，薪资：{}，方向：{}，指定场景：{}", user.getId(), s, d, scene);
         String userMessage = "当前薪资：" + s + "，学习方向：" + d + "\n本次指定的场景类别：" + scene;
         // 终止标记（END / INCOMPLETE / ERROR）由 LevelStreamingAiService 根据 finishReason 产出

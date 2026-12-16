@@ -1,8 +1,13 @@
 package com.thechasingdream.codertest.service.ai;
 
-import java.util.Deque;
+import jakarta.annotation.Resource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -12,13 +17,15 @@ import java.util.concurrent.ThreadLocalRandom;
  * 模型自由发挥——而模型对"Java后端开发"的先验就是电商（训练数据里电商案例最多），
  * 实测连续多次讲解都设计电商场景。讲解决定关卡场景后，场景多样性反而比随机指定时更差。
  * <p>
- * <b>为什么要有近期去重</b>：纯随机抽取在 11 类场景下仍有不低的连续重复概率
- * （同一场景连续出现两次约 9%）。这里记住最近用过的几类，抽取时排除，
- * 保证连续 {@link #AVOID_RECENT} 次内不重复。
- * <p>
- * 进程级共享，不落库：场景只用于当次生成的提示词约束，不属于关卡数据。
+ * <b>多实例共享与并发安全</b>：订单池保存在 Redis 列表中（{@value #QUEUE_KEY}），
+ * 通过 Lua 脚本原子完成"首次随机打乱初始化 → 取出队首 → 放回队尾"的轮转。
+ * 所有实例共用同一个轮转序列，同一场景在 11 次抽取内不会重复，
+ * 也避免了原先进程内 Deque 的 check-then-act 竞态与多实例各自为政的问题。
  */
-public final class SceneCategoryPool {
+@Component
+public class SceneCategoryPool {
+
+    public static final String QUEUE_KEY = "scene:pool:queue";
 
     private static final List<String> CATEGORIES = List.of(
             "电商系统（订单、支付、库存、优惠券、退款）",
@@ -34,33 +41,37 @@ public final class SceneCategoryPool {
             "在已有系统的基础上新增功能（给出既有系统与新增功能）"
     );
 
-    /** 抽取时排除最近用过的这么多个场景 */
-    private static final int AVOID_RECENT = 5;
+    /** 队列为空时用 ARGV[1]（按换行分隔的场景列表）初始化，然后取出并放回队尾 */
+    private static final DefaultRedisScript<String> PICK_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('LLEN', KEYS[1]) == 0 then\n"
+                    + "  for item in string.gmatch(ARGV[1], '[^\\n]+') do\n"
+                    + "    redis.call('RPUSH', KEYS[1], item)\n"
+                    + "  end\n"
+                    + "end\n"
+                    + "local item = redis.call('LPOP', KEYS[1])\n"
+                    + "if not item then return nil end\n"
+                    + "redis.call('RPUSH', KEYS[1], item)\n"
+                    + "return item",
+            String.class);
 
-    /** 最近用过的场景（进程级共享，跨用户也去重：目的是避免连续重复，不要求按用户隔离） */
-    private static final Deque<String> RECENT = new ConcurrentLinkedDeque<>();
-
-    private SceneCategoryPool() {
-    }
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
     /**
-     * 随机取一个场景类别，排除最近用过的。
+     * 取一个场景类别（所有实例共享同一轮转序列，一轮 11 个场景不重复）。
      *
      * @return 场景类别描述
      */
-    public static String pick() {
-        List<String> candidates = CATEGORIES.stream()
-                .filter(category -> !RECENT.contains(category))
-                .toList();
-        // 候选为空只可能是 AVOID_RECENT >= CATEGORIES.size()，当前配置下不会发生；兜底取全集
-        List<String> pool = candidates.isEmpty() ? CATEGORIES : candidates;
-        String scene = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
-
-        RECENT.addLast(scene);
-        while (RECENT.size() > AVOID_RECENT) {
-            RECENT.pollFirst();
+    public String pick() {
+        List<String> shuffled = new ArrayList<>(CATEGORIES);
+        Collections.shuffle(shuffled);
+        String picked = stringRedisTemplate.execute(
+                PICK_SCRIPT, List.of(QUEUE_KEY), String.join("\n", shuffled));
+        if (picked != null && !picked.isBlank()) {
+            return picked;
         }
-        return scene;
+        // 脚本异常返回空时的本地兜底
+        return CATEGORIES.get(ThreadLocalRandom.current().nextInt(CATEGORIES.size()));
     }
 
     /** 全部场景类别（仅用于日志与测试） */

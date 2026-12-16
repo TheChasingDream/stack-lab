@@ -5,7 +5,7 @@
 项目通过 LangChain4j 对接阿里云 DashScope（通义千问，默认 `qwen-plus`），共三处 AI 能力：
 
 1. **AI 生成关卡**：按当前薪资、学习方向（以及指定场景或用户已看过的讲解）生成结构化关卡，包含需求描述与 36–44 个选项；代码校验后随机裁剪为 24–30 个选项（正确项约 30–40%），最多尝试 3 次。
-2. **AI 实时讲解**：SSE 流式输出 Markdown 讲解（300–500 字），末尾追加 `[[STREAM_END]]`，异常时输出 `[[STREAM_ERROR]]`。前端在讲解完整输出后，生成关卡时会带上 `explanation`，让关卡与讲解保持一致。
+2. **AI 实时讲解**：SSE 流式输出 Markdown 讲解（300–500 字），末尾按 finish reason 输出 `[[STREAM_END]]`（正常）、`[[STREAM_INCOMPLETE]]`（长度截断）或 `[[STREAM_ERROR]]`（失败）。前端在讲解完整输出后，生成关卡时会带上 `explanation`，让关卡与讲解保持一致。
 3. **结果报告**：按用户作答生成评分、评语、薪资变化、投递建议、详细解析（含 Mermaid 图表）、面试题与学习建议，并通过 Tool Calling（`LearningResourceTool`）按学习方向获取学习资源。最多尝试 2 次；代码校验必填字段，并将分数夹取到 0–100、薪资变化夹取到 ±3000。
 
 ## 配置
@@ -34,7 +34,7 @@ langchain4j:
 | Bean | 实现 | 用途 |
 | --- | --- | --- |
 | `LevelGenerationAiService` | `@SystemMessage("prompts/level-generation-system.txt")`，返回 `LevelGenerationResponse` | 生成关卡 |
-| `LevelStreamingAiService` | `@SystemMessage("prompts/level-streaming-system.txt")`，返回 `Flux<String>` | 流式讲解 |
+| `LevelStreamingAiService` | 直接调用 `StreamingChatModel`，读取提示词文件并依据 finishReason 输出终止标记 | 流式讲解 |
 | `ResultReportAiService` | `@SystemMessage("prompts/result-report-system.txt")`，返回 `ResultReportResponse`，注册 `LearningResourceTool` | 生成结果报告 |
 
 ## 业务接口
@@ -100,6 +100,11 @@ X-CSRF-Token: <当前会话的 CSRF Token>
 ### 成本控制
 
 - 按用户分钟限流（`AiRateLimiter`，10 次/分钟）之外，每次实际调用模型前会占用每日额度（`AiQuotaService`）：全局每日 `AI_DAILY_GLOBAL_LIMIT`（默认 2000）+ 单用户每日 `AI_DAILY_USER_LIMIT`（默认 100），按 Asia/Shanghai 日期分桶存 Redis 并原子校验；超限返回 `42900`。关卡生成/报告生成的重试同样计数；多轮 Tool Calling 的内部调用不单独计数。
+
+### 多实例与并发
+
+- 场景类别池存放在 Redis 列表 `scene:pool:queue`，通过 Lua 脚本原子轮转（首次随机打乱初始化，随后队首取出放回队尾），所有实例共享同一序列，11 次抽取内不重复。
+- 同一用户对同一关卡提交答案时，通过 Redis 锁 `lock:submit:{userId}:{levelId}`（TTL 180 秒）互斥；未拿到锁返回“该关卡正在评分中，请勿重复提交”，避免并发重复调用 AI 与扣减额度；落库阶段仍由唯一索引 `uk_userId_levelId` 兜底。
 
 ### 结果报告
 

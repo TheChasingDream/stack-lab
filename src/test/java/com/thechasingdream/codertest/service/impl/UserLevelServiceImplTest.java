@@ -10,6 +10,7 @@ import com.thechasingdream.codertest.model.entity.UserLevel;
 import com.thechasingdream.codertest.model.vo.ErrorCode;
 import com.thechasingdream.codertest.service.AiQuotaService;
 import com.thechasingdream.codertest.service.LevelService;
+import com.thechasingdream.codertest.service.RedisLock;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.service.ai.ResultReportAiService;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +31,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -56,6 +60,9 @@ class UserLevelServiceImplTest {
     private AiQuotaService aiQuotaService;
 
     @Mock
+    private RedisLock redisLock;
+
+    @Mock
     private UserLevelMapper userLevelMapper;
 
     private UserLevelServiceImpl service;
@@ -68,11 +75,13 @@ class UserLevelServiceImplTest {
         ReflectionTestUtils.setField(service, "resultReportAiService", resultReportAiService);
         ReflectionTestUtils.setField(service, "userLevelResultSaver", userLevelResultSaver);
         ReflectionTestUtils.setField(service, "aiQuotaService", aiQuotaService);
+        ReflectionTestUtils.setField(service, "redisLock", redisLock);
         ReflectionTestUtils.setField(service, "baseMapper", userLevelMapper);
 
         when(levelService.getById("100")).thenReturn(buildLevel());
         when(userService.getById("1")).thenReturn(buildUser());
-        when(userLevelMapper.selectCount(any())).thenReturn(0L);
+        lenient().when(userLevelMapper.selectCount(any())).thenReturn(0L);
+        lenient().when(redisLock.tryLock(anyString(), any(Duration.class))).thenReturn("lock-token");
     }
 
     @Test
@@ -116,6 +125,21 @@ class UserLevelServiceImplTest {
     }
 
     @Test
+    void rejectsConcurrentSubmitWhenLockIsHeld() {
+        when(redisLock.tryLock(eq("lock:submit:1:100"), any(Duration.class))).thenReturn(null);
+        SubmitAnswerRequest request = buildRequest(List.of("A"));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.submitAnswer(request, "1"));
+
+        assertTrue(ex.getMessage().contains("正在评分中"), ex.getMessage());
+        verifyNoInteractions(aiQuotaService);
+        verifyNoInteractions(resultReportAiService);
+        verifyNoInteractions(userLevelResultSaver);
+        verify(redisLock, never()).unlock(anyString(), anyString());
+    }
+
+    @Test
     void dedupesOptionsAndClampsAiReportValues() {
         SubmitAnswerRequest request = buildRequest(List.of("A", "A", "C"));
         when(resultReportAiService.generateResultReport(anyString())).thenReturn(buildReport(150, 99999));
@@ -140,6 +164,7 @@ class UserLevelServiceImplTest {
         verify(userLevelResultSaver).saveResultAndAdjustSalary(saverCaptor.capture(), eq("1"), eq(3000));
         assertEquals(100, saverCaptor.getValue().getScore());
         verify(aiQuotaService).consume(1L);
+        verify(redisLock).unlock("lock:submit:1:100", "lock-token");
     }
 
     private SubmitAnswerRequest buildRequest(List<String> options) {
