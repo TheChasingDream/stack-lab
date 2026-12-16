@@ -1,12 +1,25 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import * as userApi from '../api/user'
+import { setCsrfToken } from '../utils/csrf'
 import { ElMessage } from 'element-plus'
 
 export const useUserStore = defineStore('user', () => {
   const user = ref(null)
   const isLoggedIn = ref(false)
   const userLoaded = ref(false) // 是否已尝试拉取过登录态，避免首屏重复请求
+
+  // 拉取当前会话的 CSRF Token（登录/会话轮换后需要重新获取）
+  const refreshCsrfToken = async () => {
+    try {
+      const token = await userApi.getCsrfToken()
+      setCsrfToken(token)
+      return token
+    } catch (error) {
+      setCsrfToken('')
+      return ''
+    }
+  }
 
   // 登录
   const loginUser = async (loginData) => {
@@ -15,6 +28,7 @@ export const useUserStore = defineStore('user', () => {
       user.value = userData
       isLoggedIn.value = true
       userLoaded.value = true
+      await refreshCsrfToken()
       ElMessage.success('登录成功')
       return userData
     } catch (error) {
@@ -39,6 +53,7 @@ export const useUserStore = defineStore('user', () => {
       user.value = null
       isLoggedIn.value = false
       userLoaded.value = true
+      setCsrfToken('')
       ElMessage.success('注销成功')
     } catch (error) {
       console.error('注销失败:', error)
@@ -51,10 +66,12 @@ export const useUserStore = defineStore('user', () => {
       const userData = await userApi.getCurrentUser()
       user.value = userData
       isLoggedIn.value = true
+      await refreshCsrfToken()
       return userData
     } catch (error) {
       user.value = null
       isLoggedIn.value = false
+      setCsrfToken('')
       return null
     } finally {
       userLoaded.value = true
@@ -84,6 +101,7 @@ export const useUserStore = defineStore('user', () => {
     registerUser,
     logoutUser,
     getCurrentUser,
+    refreshCsrfToken,
     updateNickname,
     updateUserSalary
   }

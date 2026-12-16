@@ -55,9 +55,10 @@ src/
 | POST | `/user/login` | 登录 |
 | POST | `/user/logout` | 注销 |
 | GET | `/user/current` | 当前登录用户 |
+| GET | `/user/csrf` | 当前会话的 CSRF Token |
 | POST | `/user/update-nickname` | 修改昵称 |
 | POST | `/level/generate` | 生成关卡（`direction`、可选 `explanation`；薪资取服务端当前用户） |
-| GET | `/level/generate/stream` | AI 实时讲解（SSE） |
+| POST | `/level/generate/stream` | AI 实时讲解（SSE，响应流） |
 | GET | `/level/{id}` | 关卡详情（选项不含正确答案） |
 | GET | `/level/featured` | 精选关卡分页 |
 | POST | `/user-level/submit` | 提交答案并生成报告 |
@@ -70,6 +71,7 @@ src/
 ## 说明
 
 - 关卡选项接口不返回 `trueAnswer`，正确答案只在提交后的报告里出现。
+- 除登录/注册外，所有写请求（POST/PUT/PATCH/DELETE）由 `request.js` 与流式 `fetch` 自动携带 `X-CSRF-Token`；Token 在登录/刷新登录态时从 `/user/csrf` 获取。
 - 后端全局把 `Long` 类型（雪花 ID）序列化为字符串，避免浏览器数字精度丢失；薪资为普通数字。
 - 开发环境使用 Vite 代理 `/api`，生产环境由 Nginx 同源反向代理，详见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 

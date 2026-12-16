@@ -17,6 +17,8 @@ import com.thechasingdream.codertest.model.vo.UserRankingVO;
 import com.thechasingdream.codertest.model.vo.UserVO;
 import com.thechasingdream.codertest.service.UserService;
 import com.thechasingdream.codertest.utils.AvatarUtils;
+import com.thechasingdream.codertest.utils.CsrfUtils;
+import com.thechasingdream.codertest.utils.SessionConstants;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -46,7 +48,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     /**
      * 用户登录态键
      */
-    public static final String USER_LOGIN_STATE = "user_login";
+    public static final String USER_LOGIN_STATE = SessionConstants.USER_LOGIN_STATE;
 
     /**
      * 密码编码器（BCrypt，每用户随机盐）
@@ -177,12 +179,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "用户不存在或密码错误");
         }
 
-        // 防会话固定：登录成功后丢弃旧会话并重新创建（获得新的 Session ID），再写入登录态
+        // 防会话固定：登录成功后丢弃旧会话并重新创建（获得新的 Session ID），再写入登录态与 CSRF 令牌
         HttpSession oldSession = request.getSession(false);
         if (oldSession != null) {
             oldSession.invalidate();
         }
-        request.getSession(true).setAttribute(USER_LOGIN_STATE, user.getId());
+        HttpSession newSession = request.getSession(true);
+        newSession.setAttribute(USER_LOGIN_STATE, user.getId());
+        newSession.setAttribute(SessionConstants.CSRF_TOKEN, CsrfUtils.generateToken());
         return this.getLoginUserVO(user);
     }
 

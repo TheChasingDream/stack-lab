@@ -5,6 +5,7 @@ import com.thechasingdream.codertest.mapper.UserMapper;
 import com.thechasingdream.codertest.model.dto.user.UserLoginRequest;
 import com.thechasingdream.codertest.model.entity.User;
 import com.thechasingdream.codertest.model.vo.ErrorCode;
+import com.thechasingdream.codertest.utils.SessionConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,6 +67,7 @@ class UserServiceImplAuthTest {
         verify(oldSession).invalidate();
         verify(oldSession, never()).setAttribute(any(), any());
         verify(newSession).setAttribute(UserServiceImpl.USER_LOGIN_STATE, 7L);
+        verify(newSession).setAttribute(eq(SessionConstants.CSRF_TOKEN), anyString());
     }
 
     @Test
@@ -86,6 +90,7 @@ class UserServiceImplAuthTest {
         userService.userLogin(loginRequest, request);
 
         verify(newSession).setAttribute(UserServiceImpl.USER_LOGIN_STATE, 8L);
+        verify(newSession).setAttribute(eq(SessionConstants.CSRF_TOKEN), anyString());
     }
 
     @Test

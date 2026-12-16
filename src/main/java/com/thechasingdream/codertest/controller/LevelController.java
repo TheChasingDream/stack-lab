@@ -79,12 +79,12 @@ public class LevelController {
         return ResultUtils.success(LevelVO.from(level));
     }
 
-    @GetMapping(value = "/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @PostMapping(value = "/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "AI 实时讲解（流式 SSE）")
-    public Flux<String> generateLevelStream(@RequestParam(required = false) String direction,
+    public Flux<String> generateLevelStream(@RequestBody GenerateLevelRequest generateLevelRequest,
                                             HttpServletRequest request) {
         User user = userService.getLoginUser(request);
-        String d = normalizeDirection(direction);
+        String d = normalizeDirection(generateLevelRequest.getDirection());
         aiRateLimiter.check(user.getId());
         Integer s = user.getSalary() != null ? user.getSalary() : DEFAULT_SALARY;
         // 讲解也要指定场景：模型对"Java后端开发"的先验就是电商，

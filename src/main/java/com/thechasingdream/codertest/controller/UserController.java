@@ -9,10 +9,13 @@ import com.thechasingdream.codertest.model.vo.ResultUtils;
 import com.thechasingdream.codertest.model.vo.UserVO;
 import com.thechasingdream.codertest.service.AuthRateLimiter;
 import com.thechasingdream.codertest.service.UserService;
+import com.thechasingdream.codertest.utils.CsrfUtils;
+import com.thechasingdream.codertest.utils.SessionConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
@@ -57,6 +60,21 @@ public class UserController {
     public BaseResponse<UserVO> getCurrentUser(HttpServletRequest request) {
         User user = userService.getLoginUser(request);
         return ResultUtils.success(userService.getLoginUserVO(user));
+    }
+
+    @GetMapping("/csrf")
+    @Operation(summary = "获取当前会话的 CSRF Token")
+    public BaseResponse<String> getCsrfToken(HttpServletRequest request) {
+        // 未登录会抛 40100；已登录会话必须存在
+        userService.getLoginUser(request);
+        HttpSession session = request.getSession(false);
+        String token = (String) session.getAttribute(SessionConstants.CSRF_TOKEN);
+        if (token == null || token.isEmpty()) {
+            // 兼容旧会话：令牌缺失时补发
+            token = CsrfUtils.generateToken();
+            session.setAttribute(SessionConstants.CSRF_TOKEN, token);
+        }
+        return ResultUtils.success(token);
     }
 
     @PostMapping("/logout")

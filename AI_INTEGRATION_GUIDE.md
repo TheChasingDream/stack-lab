@@ -50,13 +50,20 @@ Content-Type: application/json
 ```
 
 ```http
-GET /api/level/generate/stream?direction=Java%E5%90%8E%E7%AB%AF%E5%BC%80%E5%8F%91
+POST /api/level/generate/stream
+Content-Type: application/json
 Accept: text/event-stream
+X-CSRF-Token: <当前会话的 CSRF Token>
+
+{
+  "direction": "Java后端开发"
+}
 ```
 
 ```http
 POST /api/user-level/submit
 Content-Type: application/json
+X-CSRF-Token: <当前会话的 CSRF Token>
 
 {
   "levelId": "关卡ID",
@@ -68,6 +75,7 @@ Content-Type: application/json
 - `direction` 必须是 `LearningDirectionEnum` 中定义的学习方向之一。
 - `userOptions` 必须是该关卡已有选项，重复项会被服务端去重；同一用户对同一关卡只允许提交一次。
 - 关卡查询接口返回 `LevelVO`，选项只含 `optionName`，不返回 `trueAnswer`。
+- CSRF 防护采用同步令牌：登录时在 Session 中生成随机令牌，前端通过 `GET /api/user/csrf` 获取；除 `/api/user/login`、`/api/user/register` 外，所有 POST/PUT/PATCH/DELETE 请求必须携带 `X-CSRF-Token`，不匹配返回 `40300`。流式讲解已改为 POST，同样需要携带该请求头。
 
 ## 提示词文件
 

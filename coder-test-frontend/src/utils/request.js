@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { getCsrfToken } from './csrf'
 
 // 创建axios实例
 // 默认超时 60s；AI 生成/评分等长耗时接口在各自 api 里单独放宽到 300s
@@ -32,9 +33,20 @@ function handleUnauthorized() {
   }).catch(() => {})
 }
 
+// 需要 CSRF 校验的写方法（GET/HEAD/OPTIONS 属于安全方法）
+const UNSAFE_METHODS = ['post', 'put', 'patch', 'delete']
+
 // 请求拦截器
 request.interceptors.request.use(
   (config) => {
+    const method = (config.method || 'get').toLowerCase()
+    if (UNSAFE_METHODS.includes(method)) {
+      const token = getCsrfToken()
+      if (token) {
+        config.headers = config.headers || {}
+        config.headers['X-CSRF-Token'] = token
+      }
+    }
     return config
   },
   (error) => {

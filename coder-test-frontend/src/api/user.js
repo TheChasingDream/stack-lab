@@ -20,6 +20,11 @@ export const getCurrentUser = () => {
   return request.get('/user/current')
 }
 
+// 获取当前会话的 CSRF Token
+export const getCsrfToken = () => {
+  return request.get('/user/csrf')
+}
+
 // 修改昵称
 export const updateNickname = (data) => {
   return request.post('/user/update-nickname', data)

@@ -348,6 +348,7 @@ import { generateLevel as generateLevelAPI, getFeaturedLevels } from '../api/lev
 import { submitAnswer as submitAnswerAPI } from '../api/userLevel'
 import { ElMessage } from 'element-plus'
 import { isCanceledError } from '../utils/request'
+import { getCsrfToken } from '../utils/csrf'
 import {
   MagicStick,
   Check,
@@ -557,15 +558,19 @@ const startStream = async () => {
   // 用 fetch 而非 EventSource：EventSource 读不到非 SSE 错误响应的正文，
   // 未登录/限流/非法方向等流开始前的业务错误只能显示成笼统的"中断"
   const direction = selectedDirection.value || '全栈开发'
-  const url = `/api/level/generate/stream?direction=${encodeURIComponent(direction)}`
   const controller = new AbortController()
   streamAbortController = controller
 
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'text/event-stream, application/json' },
+    const response = await fetch('/api/level/generate/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream, application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
       credentials: 'same-origin',
+      body: JSON.stringify({ direction }),
       signal: controller.signal
     })
     if (!streaming.value) return
@@ -587,6 +592,10 @@ const startStream = async () => {
         userStore.user = null
         userStore.isLoggedIn = false
         router.push('/login')
+      } else if (code === 40300) {
+        ElMessage.error(message)
+        // Token 失效（如会话被刷新）时重新拉取，便于用户直接重试
+        userStore.refreshCsrfToken?.()
       } else {
         ElMessage.error(message)
       }
