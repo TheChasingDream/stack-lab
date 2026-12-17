@@ -2,11 +2,10 @@
 -- 数据库名：coder-test
 
 -- 创建数据库（如果不存在）
-CREATE
-    DATABASE IF NOT EXISTS `coder-test` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS `coder-test` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-USE
-    `coder-test`;
+-- 注意：mysql 命令行客户端按行识别 USE 命令，必须写在同一行
+USE `coder-test`;
 
 -- 用户表
 CREATE TABLE `user`
