@@ -9,16 +9,16 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       - name: Run backend unit tests
         run: |
-          chmod +x mvnw
-          ./mvnw -B test
+          mvn -B -version
+          mvn -B test
 
   backend-integration:
     runs-on: ubuntu-latest
@@ -27,38 +27,46 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
+          MYSQL_ROOT_HOST: '%'
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptest_password"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -ptest_password"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
       redis:
         image: redis:7
         ports:
           - 6379:6379
         options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       - name: Init database schema
-        run: docker run --rm --network host -i mysql:8.0 mysql -h 127.0.0.1 -P 3306 -uroot -ptest_password < database/create_tables.sql
+        run: |
+          for i in {1..30}; do
+            if mysql -h 127.0.0.1 -P 3306 -uroot -ptest_password -e "SELECT 1" >/dev/null 2>&1; then
+              break
+            fi
+            echo "等待 MySQL 就绪 ($i/30)..."
+            sleep 2
+          done
+          mysql -h 127.0.0.1 -P 3306 -uroot -ptest_password < database/create_tables.sql
       - name: Run backend integration tests
         env:
           DB_USERNAME: root
           DB_PASSWORD: test_password
-        run: |
-          chmod +x mvnw
-          ./mvnw -B test -Pintegration -DargLine="-DAPI-KEY=test-dummy-key"
+          SPRING_DATASOURCE_URL: "jdbc:mysql://localhost:3306/coder-test?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+        run: mvn -B test -Pintegration -DargLine="-DAPI-KEY=test-dummy-key"
 
   frontend:
     runs-on: ubuntu-latest
@@ -66,8 +74,8 @@ jobs:
       run:
         working-directory: coder-test-frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
